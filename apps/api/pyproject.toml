@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "talvy-api"
+version = "0.1.0"
+description = "TALVY FastAPI backend foundation"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn>=0.34,<1.0",
+    "pydantic-settings>=2.8,<3.0",
+    "pydantic>=2.9,<3.0",
+    "httpx>=0.28,<1.0",
+    "python-multipart>=0.0.20,<1.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
