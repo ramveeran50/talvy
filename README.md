@@ -3,9 +3,13 @@
 TALVY is a planned voice-based English learning platform for Indian learners.
 Learners will practice speaking and receive corrections with simple Tamil explanations.
 
-**Current scope:** a React placeholder page, a running FastAPI server, and a
-backend Saaras speech-to-text endpoint. Frontend recording, AI tutoring,
-speech playback, and a database are not implemented.
+**Current scope:** a marketing landing page, multilingual English text practice,
+a Sarvam 105B tutor, and a backend Saaras speech-to-text endpoint. Voice input,
+translation, speech playback, authentication, and saved history are not implemented.
+
+Open <http://127.0.0.1:5173/practice> for real text feedback in any of the ten
+supported explanation languages. See [the text tutor guide](docs/text-tutor.md)
+for setup, the API contract, testing, and limitations.
 
 See [the speech-to-text guide](docs/speech-to-text.md) to configure the backend
 Sarvam key, transcribe a short recording, and run offline integration tests.
@@ -52,8 +56,8 @@ You do not need to activate the environment or change PowerShell settings.
 
 If the environment and dependencies already exist, skip creation and installation.
 Copy `.env.example` only on first setup so you do not overwrite local settings.
-No API key is required for the health check or offline tests. Transcription
-requires `SARVAM_API_KEY` in `apps/api/.env`; follow the guide linked above.
+No API key is required for health, language metadata, or offline tests. Real
+transcription and tutoring require `SARVAM_API_KEY` in `apps/api/.env` only.
 
 Start the backend from `apps/api`:
 
@@ -64,6 +68,8 @@ Start the backend from `apps/api`:
 - Health check: <http://127.0.0.1:8000/health> returns `{"status":"ok"}`.
 - Interactive API documentation: <http://127.0.0.1:8000/docs>.
 - Transcription: `POST /api/transcriptions` with a multipart audio `file`.
+- Explanation languages: `GET /api/languages`.
+- Text feedback: `POST /api/tutor` with `text` and `explanation_language`.
 - `/` intentionally has no endpoint and returns 404.
 
 Leave this terminal running. `--reload` restarts the backend when Python files change.
@@ -80,11 +86,11 @@ npm.cmd run dev
 ```
 
 Skip `npm.cmd ci` if dependencies are already installed. Copy the environment
-example only on first setup. Open <http://127.0.0.1:5173> to see the TALVY
-foundation message. Changes to React files update the page during development.
+example only on first setup. Open <http://127.0.0.1:5173> for the landing page
+or <http://127.0.0.1:5173/practice> for text practice.
 
-`VITE_API_BASE_URL` documents the future backend address. The placeholder page
-does not make API requests yet. Restart Vite after changing `.env` values.
+`VITE_API_BASE_URL` configures the practice workspace's backend address.
+Restart Vite after changing `.env` values.
 
 ## 3. Check the foundation
 
@@ -93,6 +99,7 @@ From `apps/web`:
 ```powershell
 npm.cmd run typecheck
 npm.cmd run build
+npm.cmd test
 ```
 
 `build` checks TypeScript and writes production assets to `dist/`.
@@ -143,5 +150,8 @@ Revalidate locked Python dependencies when using another platform or Python vers
 
 ## Remaining scope
 
-Saaras transcription is implemented only on the backend. Practice UI, tutoring,
-text-to-speech, Supabase, and database models remain future work.
+Saaras transcription remains backend-only. The text practice workspace uses the
+Sarvam 105B tutor and supports ten explanation languages. Voice recording,
+translation, text-to-speech, authentication, Supabase, and saved history remain
+future work. Keep paid API endpoints in a controlled demo until access and spend
+limits are implemented.

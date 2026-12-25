@@ -1,0 +1,24 @@
+export interface Language {
+  id: string
+  english_name: string
+  native_name: string
+  script: string
+  supported_capabilities: string[]
+}
+
+export interface TutorMistake {
+  original: string
+  corrected: string
+  explanation: string
+}
+
+export interface TutorFeedback {
+  original_text: string
+  corrected_english: string
+  is_correct: boolean
+  mistakes: TutorMistake[]
+  explanation: string
+  explanation_language: string
+  natural_english: string
+  tutor_reply_english: string
+}
