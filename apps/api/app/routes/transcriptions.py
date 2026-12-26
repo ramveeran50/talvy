@@ -2,7 +2,7 @@ import io
 from pathlib import Path
 import wave
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 
 from app.core.config import settings
 from app.schemas.transcription import TranscriptionResponse
@@ -22,8 +22,9 @@ CONTENT_TYPES = {
 }
 
 
-def get_saaras_service() -> SaarasService:
-    return SaarasService(settings.sarvam_api_key, settings.sarvam_stt_timeout_seconds)
+def get_saaras_service(request: Request) -> SaarasService:
+    http_client = getattr(request.app.state, "http_client", None)
+    return SaarasService(settings.sarvam_api_key, settings.sarvam_stt_timeout_seconds, http_client=http_client)
 
 
 @router.post(

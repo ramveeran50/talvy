@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.core.config import settings
 from app.core.practice_input import PracticeInputError, input_error_detail
@@ -8,8 +8,9 @@ from app.services.tutor import TutorError, TutorService
 router = APIRouter(tags=["tutor"])
 
 
-def get_tutor_service() -> TutorService:
-    return TutorService(settings.sarvam_api_key, settings.sarvam_tutor_timeout_seconds)
+def get_tutor_service(request: Request) -> TutorService:
+    http_client = getattr(request.app.state, "http_client", None)
+    return TutorService(settings.sarvam_api_key, settings.sarvam_tutor_timeout_seconds, http_client=http_client)
 
 
 @router.post("/tutor", response_model=TutorResponse, summary="Review one English text practice turn")

@@ -1,9 +1,14 @@
+from contextlib import asynccontextmanager
+import re
+from uuid import uuid4
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.core.http import create_shared_client, request_id_var
 from app.core.practice_input import InputCode, input_error_detail
 from app.schemas.language import LanguageId
 from app.routes.languages import router as languages_router
@@ -11,7 +16,33 @@ from app.routes.transcriptions import router as transcriptions_router
 from app.routes.tutor import router as tutor_router
 from app.routes.learning import router as learning_router
 
-app = FastAPI(title="TALVY API", version="0.1.0")
+_SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    client = create_shared_client()
+    app.state.http_client = client
+    try:
+        yield
+    finally:
+        await client.aclose()
+
+
+app = FastAPI(title="TALVY API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def attach_request_id(request: Request, call_next):
+    incoming = request.headers.get("X-Request-ID", "")
+    request_id = incoming if _SAFE_REQUEST_ID_RE.fullmatch(incoming) else uuid4().hex
+    token = request_id_var.set(request_id)
+    try:
+        response = await call_next(request)
+    finally:
+        request_id_var.reset(token)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -40,7 +71,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
 )
 
 app.include_router(transcriptions_router, prefix="/api")

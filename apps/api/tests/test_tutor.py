@@ -178,7 +178,7 @@ class TutorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["explanation_language"], "pa")
         self.assertEqual(len(calls), 2)
-        self.assertIn("tutor_connect_retry", "\n".join(logs.output))
+        self.assertIn("provider_transient_retry", "\n".join(logs.output))
         self.assertNotIn(TEST_KEY, "\n".join(logs.output))
         self.assertNotIn(text, "\n".join(logs.output))
         for error, expected, count, kind in ((httpx.ConnectTimeout, 504, 2, "connect"), (httpx.ReadTimeout, 504, 1, "read"), (httpx.ConnectError, 502, 2, None)):
@@ -199,9 +199,10 @@ class TutorTests(unittest.IsolatedAsyncioTestCase):
             calls.append(request)
             if len(calls) == 1:
                 raise httpx.ConnectTimeout(TEST_KEY)
-            await asyncio.sleep(.1)
+            await asyncio.sleep(.15)
             return httpx.Response(200, json=completion(feedback("pa")))
-        with patch.object(settings, "sarvam_tutor_timeout_seconds", .01), self.provider(handler):
+        with patch.object(settings, "sarvam_tutor_timeout_seconds", .05), \
+                patch("app.core.http.TRANSIENT_BACKOFF_SECONDS", 0.001), self.provider(handler):
             self.assertEqual((await self.review(language="pa")).status_code, 504)
         self.assertEqual(len(calls), 2)
 

@@ -5,6 +5,7 @@ Structured JSON: https://docs.sarvam.ai/api/token-factory/chat-completions
 """
 
 import asyncio
+from contextlib import nullcontext
 import json
 import logging
 import re
@@ -12,11 +13,17 @@ import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
 from time import monotonic
-from uuid import uuid4
 
 import httpx
 from pydantic import SecretStr, ValidationError
 
+from app.core.http import (
+    _REAL_ASYNC_CLIENT,
+    current_operation_id,
+    post_with_transient_retry,
+    status_category,
+    timeout_category,
+)
 from app.core.languages import LANGUAGES, SCRIPT_UNICODE_NAMES
 from app.core.practice_input import InputCode, PracticeInputError
 from app.schemas.tutor import TutorProviderResponse, TutorRequest, TutorResponse
@@ -475,17 +482,26 @@ class TutorError(Exception):
 
 
 class TutorService:
-    def __init__(self, api_key: SecretStr | None, timeout_seconds: float = 45):
+    def __init__(
+        self,
+        api_key: SecretStr | None,
+        timeout_seconds: float = 45,
+        http_client: httpx.AsyncClient | None = None,
+    ):
         self._api_key = api_key
         self._timeout_seconds = timeout_seconds
+        self._http_client = http_client
 
     async def review(self, request: TutorRequest) -> TutorResponse:
         started = monotonic()
-        operation_id = uuid4().hex
+        operation_id = current_operation_id()
         attempt = 0
-        connection_retried = False
+        transient_retries = 0
         if self._api_key is None or not self._api_key.get_secret_value().strip():
-            logger.warning("event=tutor_not_configured operation=%s", operation_id)
+            logger.warning(
+                "event=tutor_not_configured operation=%s provider=sarvam_105b status=none provider_ms=0 total_ms=%d retry_count=0 failure_category=not_configured",
+                operation_id, int((monotonic() - started) * 1000),
+            )
             raise TutorError(503, "The tutor is not configured. Set SARVAM_API_KEY in the backend .env file.")
 
         language = LANGUAGES[request.explanation_language]
@@ -510,36 +526,40 @@ class TutorService:
                 },
             },
         }
+        use_shared = httpx.AsyncClient is _REAL_ASYNC_CLIENT and self._http_client is not None
+        client_cm = (
+            nullcontext(self._http_client)
+            if use_shared
+            else httpx.AsyncClient(
+                timeout=httpx.Timeout(self._timeout_seconds, connect=min(5, self._timeout_seconds)),
+                follow_redirects=False,
+            )
+        )
+        request_timeout = httpx.Timeout(self._timeout_seconds, connect=min(5, self._timeout_seconds))
         try:
             async with asyncio.timeout(self._timeout_seconds):
-                async with httpx.AsyncClient(
-                    timeout=httpx.Timeout(self._timeout_seconds, connect=min(5, self._timeout_seconds)),
-                    follow_redirects=False,
-                ) as client:
+                async with client_cm as client:
                     for attempt in range(2):
-                        try:
-                            response = await client.post(
-                                TUTOR_URL,
-                                headers={"api-subscription-key": self._api_key.get_secret_value()},
-                                json=payload,
-                            )
-                        except (httpx.ConnectTimeout, httpx.ConnectError) as error:
-                            # Connection establishment failed before an HTTP request
-                            # was sent. Retry once across the entire operation only.
-                            # Never replay a read timeout or a provider HTTP error.
-                            if connection_retried:
-                                raise
-                            connection_retried = True
-                            logger.warning("event=tutor_connect_retry operation=%s attempt=%d failure_kind=%s elapsed_ms=%d", operation_id, attempt + 1, "connect_timeout" if isinstance(error, httpx.ConnectTimeout) else "connect_error", int((monotonic() - started) * 1000))
-                            response = await client.post(
-                                TUTOR_URL,
-                                headers={"api-subscription-key": self._api_key.get_secret_value()},
-                                json=payload,
-                            )
+                        response, provider_ms, added_retries = await post_with_transient_retry(
+                            client,
+                            TUTOR_URL,
+                            provider="sarvam_105b",
+                            operation_id=operation_id,
+                            logger=logger,
+                            started=started,
+                            can_retry=(transient_retries == 0),
+                            headers={"api-subscription-key": self._api_key.get_secret_value()},
+                            json=payload,
+                            **(dict(timeout=request_timeout) if use_shared else {}),
+                        )
+                        transient_retries += added_retries
                         try:
                             self._check_status(response)
                         except TutorError:
-                            logger.warning("event=tutor_provider_error operation=%s attempt=%d provider_status=%d", operation_id, attempt + 1, response.status_code)
+                            logger.warning(
+                                "event=tutor_provider_error operation=%s provider=sarvam_105b attempt=%d provider_status=%d status=%d provider_ms=%d total_ms=%d retry_count=%d failure_category=%s",
+                                operation_id, attempt + 1, response.status_code, response.status_code, provider_ms, int((monotonic() - started) * 1000), transient_retries, status_category(response.status_code),
+                            )
                             raise
                         try:
                             feedback = self._parse_feedback(
@@ -548,15 +568,19 @@ class TutorService:
                                 allow_optional_comma_fallback=bool(attempt),
                                 operation_id=operation_id,
                             )
-                            logger.info("event=tutor_succeeded operation=%s attempt=%d provider_status=%d elapsed_ms=%d", operation_id, attempt + 1, response.status_code, int((monotonic() - started) * 1000))
+                            total_ms = int((monotonic() - started) * 1000)
+                            logger.info(
+                                "event=tutor_succeeded operation=%s provider=sarvam_105b attempt=%d provider_status=%d status=%d provider_ms=%d total_ms=%d elapsed_ms=%d retry_count=%d failure_category=none",
+                                operation_id, attempt + 1, response.status_code, response.status_code, provider_ms, total_ms, total_ms, transient_retries,
+                            )
                             return feedback
                         except (ValueError, TypeError, KeyError, IndexError) as error:
                             issues = _validation_issues(error)
                             stage = _validation_stage(error)
                             logger.warning(
-                                "event=tutor_validation_failed operation=%s attempt=%d provider_status=%d finish_reason=%s stage=%s issues=%s repair_remaining=%s",
-                                operation_id, attempt + 1, response.status_code, _finish_reason(response),
-                                stage, json.dumps(issues), not bool(attempt),
+                                "event=tutor_validation_failed operation=%s provider=sarvam_105b attempt=%d provider_status=%d status=%d finish_reason=%s stage=%s issues=%s provider_ms=%d total_ms=%d retry_count=%d failure_category=validation_failed repair_remaining=%s",
+                                operation_id, attempt + 1, response.status_code, response.status_code, _finish_reason(response),
+                                stage, json.dumps(issues), provider_ms, int((monotonic() - started) * 1000), transient_retries, not bool(attempt),
                             )
                             if attempt:
                                 logger.error(
@@ -610,10 +634,19 @@ class TutorService:
                             }, ensure_ascii=False)})
         except (httpx.TimeoutException, TimeoutError) as error:
             kind = next((label for cls, label in ((httpx.ConnectTimeout, "connect"), (httpx.ReadTimeout, "read"), (httpx.WriteTimeout, "write"), (httpx.PoolTimeout, "pool")) if isinstance(error, cls)), "total")
-            logger.warning("event=tutor_timeout operation=%s attempt=%d timeout_kind=%s elapsed_ms=%d", operation_id, attempt + 1, kind, int((monotonic() - started) * 1000))
+            total_ms = int((monotonic() - started) * 1000)
+            retries = transient_retries or getattr(error, "_retry_count", 0)
+            logger.warning(
+                "event=tutor_timeout operation=%s provider=sarvam_105b attempt=%d status=none timeout_kind=%s provider_ms=0 total_ms=%d elapsed_ms=%d retry_count=%d failure_category=%s",
+                operation_id, attempt + 1, kind, total_ms, total_ms, retries, timeout_category(error),
+            )
             raise TutorError(504, "The tutor took too long. Your text is safe; please try again.") from None
-        except httpx.RequestError:
-            logger.warning("event=tutor_network_error operation=%s attempt=%d", operation_id, attempt + 1)
+        except httpx.RequestError as error:
+            retries = transient_retries or getattr(error, "_retry_count", 0)
+            logger.warning(
+                "event=tutor_network_error operation=%s provider=sarvam_105b attempt=%d status=none provider_ms=0 total_ms=%d retry_count=%d failure_category=network_error",
+                operation_id, attempt + 1, int((monotonic() - started) * 1000), retries,
+            )
             raise TutorError(502, "Could not reach the tutor provider. Please try again later.") from None
 
         raise TutorError(502, "The tutor did not return feedback.")

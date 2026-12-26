@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.core.config import settings
 from app.schemas.learning import SpeechRequest, TranslationRequest, TranslationResponse
@@ -7,8 +7,9 @@ from app.services.learning import LearningError, LearningService
 router = APIRouter(tags=["learning"])
 
 
-def get_learning_service() -> LearningService:
-    return LearningService(settings.sarvam_api_key, settings.sarvam_learning_timeout_seconds)
+def get_learning_service(request: Request) -> LearningService:
+    http_client = getattr(request.app.state, "http_client", None)
+    return LearningService(settings.sarvam_api_key, settings.sarvam_learning_timeout_seconds, http_client=http_client)
 
 
 @router.post("/speech", response_class=Response, responses={200: {"content": {"audio/wav": {}}}},
