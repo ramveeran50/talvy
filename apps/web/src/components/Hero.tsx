@@ -1,8 +1,11 @@
 import { ArrowDown, ArrowUpRight, Check, AudioLines } from 'lucide-react'
 import { ProductPreview } from './ProductPreview'
 import { Reveal } from './Reveal'
+import { LanguageMarquee } from './LanguageMarquee'
+import { useDemoLanguage } from './useDemoLanguage'
 
 export function Hero() {
+  const demo = useDemoLanguage()
   return (
     <section className="hero shell" aria-labelledby="hero-heading">
       <div className="hero-grid">
@@ -20,12 +23,12 @@ export function Hero() {
           </div>
         </Reveal>
         <Reveal className="hero-visual" delay={0.12}>
-          <ProductPreview />
+          <ProductPreview demo={demo} />
         </Reveal>
       </div>
       <Reveal className="hero-note">
         <span className="hero-note-label">ONE IDEA. MANY WAYS TO UNDERSTAND.</span>
-        <p><span lang="ta">தமிழ்</span><span lang="hi">हिन्दी</span><span lang="te">తెలుగు</span><span lang="kn">ಕನ್ನಡ</span><span lang="ml">മലയാളം</span><span>+ 5 more languages</span></p>
+        <LanguageMarquee demo={demo} />
       </Reveal>
     </section>
   )

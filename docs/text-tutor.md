@@ -134,7 +134,11 @@ returned language matches the requested one.
 Teaching checks require an incorrect sentence's summary to reference an actual
 changed English word, reject the documented unrelated `-y`/`-i`/`-ed` rule, and
 check quoted English examples against original/corrected words or their letter
-fragments. One repair remains available. These targeted checks do not prove
+fragments. Actual article edits may compare `a`/`an`/`the`; recognised grammar
+labels such as `third person singular` are also allowed. Corrected mistake
+excerpts must occur in the corrected sentence, English fields need English text,
+and optional phrasing cannot introduce an unsupported `already` timing claim.
+One repair remains available. These targeted checks do not prove
 native-language fluency or the semantic correctness of every explanation.
 
 Official references checked before implementation:
@@ -190,8 +194,10 @@ The frontend has its own 60-second deadline, preserves typed text
 after errors, and prevents a cancelled response from becoming a displayed result.
 Cancelling the browser request does not guarantee an upstream paid request stops.
 
-This stage implements text only: no voice, translation, TTS, authentication,
-conversation memory, or saved history. There is no application rate limiter;
+The tutor contract itself remains text only. Optional Bulbul English playback
+and Mayura sentence meaning are now separate user-triggered learning tools; see
+[the hackathon report](hackathon-validation.md). There is no browser recording,
+authentication, conversation memory, saved history, or application rate limiter;
 use a controlled local demo until access and spend protection are implemented.
 Texts are sent to Sarvam for processing, but TALVY does not persist them.
 

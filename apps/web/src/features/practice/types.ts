@@ -22,3 +22,13 @@ export interface TutorFeedback {
   natural_english: string
   tutor_reply_english: string
 }
+
+export interface Translation {
+  original_text: string
+  translated_text: string
+  explanation_language: string
+}
+
+export interface Transcription {
+  transcript: string
+}

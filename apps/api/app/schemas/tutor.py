@@ -1,6 +1,7 @@
 """Validated inputs and structured feedback for one English practice turn."""
 
 from typing import Annotated, Literal, Self
+import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, field_validator, model_validator
 
@@ -64,6 +65,9 @@ class TutorResponse(BaseModel):
 
     @model_validator(mode="after")
     def require_consistent_feedback(self) -> Self:
+        for value in (self.corrected_english, self.natural_english, self.tutor_reply_english):
+            if not any("LATIN" in unicodedata.name(char, "") for char in value):
+                raise ValueError("English feedback must include English text.")
         if self.is_correct:
             if self.mistakes or self.corrected_english != self.original_text:
                 raise ValueError("Correct sentences must stay unchanged and have no mistakes.")
@@ -74,6 +78,8 @@ class TutorResponse(BaseModel):
                 raise ValueError("Mistake excerpts must occur in the original text.")
             if mistake.original == mistake.corrected:
                 raise ValueError("A mistake must describe an actual change.")
+            if mistake.corrected not in self.corrected_english:
+                raise ValueError("Corrected mistake excerpts must occur in corrected English.")
         return self
 
 

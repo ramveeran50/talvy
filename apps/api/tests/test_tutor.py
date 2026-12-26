@@ -351,6 +351,7 @@ class TutorTests(unittest.IsolatedAsyncioTestCase):
     async def test_unicode_and_literal_backslashes_use_normal_json_decoding_only(self):
         text = r"The file is at C:\notes\today.txt, not the literal code \u0BA4."
         result = feedback(text=text)
+        result["natural_english"] = text
         # completion() emits normal JSON Unicode escapes, inside the JSON envelope.
         with self.provider(lambda request: httpx.Response(200, json=completion(result))):
             response = await self.review(text)
@@ -475,6 +476,183 @@ class TutorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["original_text"], text)
         self.assertNotIn(TEST_KEY, response.text)
+
+    async def test_optional_comma_only_correction_is_rejected_and_repaired(self):
+        text = "Add it as a new log and change the old one and now break the gate."
+        comma_only = {
+            **feedback("ta", text=text, correct=False),
+            "corrected_english": "Add it as a new log and change the old one, and now break the gate.",
+            "natural_english": "Add it as a new log and change the old one, and now break the gate.",
+            "mistakes": [{
+                "original": "one",
+                "corrected": "one,",
+                "explanation": "'one' என்பதற்குப் பிறகு காற்புள்ளி சேர்க்கவும்.",
+            }],
+            "explanation": "'one' என்பதற்குப் பிறகு காற்புள்ளி சேர்க்கவும்.",
+        }
+        repaired = {
+            **feedback("ta", text=text, correct=True),
+            "corrected_english": text,
+            "natural_english": text,
+            "explanation": "இந்த வாக்கியம் இலக்கணப்படி சரியாக உள்ளது; கூடுதல் மாற்றம் தேவையில்லை.",
+        }
+        calls = []
+
+        def handler(request):
+            calls.append(json.loads(request.content))
+            return httpx.Response(200, json=completion(comma_only if len(calls) == 1 else repaired))
+
+        with self.assertLogs("talvy.tutor", level="WARNING") as logs, self.provider(handler):
+            response = await self.review(text, "ta")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(response.json()["is_correct"])
+        self.assertEqual(response.json()["mistakes"], [])
+        self.assertEqual(response.json()["corrected_english"], text)
+        self.assertIn("optional_punctuation_only", "\n".join(logs.output))
+
+    async def test_optional_comma_mistake_alongside_real_grammar_error_is_rejected(self):
+        text = "Yesterday I go to the old one and now break the gate."
+        mixed = {
+            **feedback("ta", text=text, correct=False),
+            "corrected_english": "Yesterday I went to the old one, and now break the gate.",
+            "natural_english": "Yesterday I went to the old one, and now break the gate.",
+            "mistakes": [
+                {"original": "go", "corrected": "went", "explanation": "கடந்த காலத்தில் 'went' பயன்படுத்தவும்."},
+                {"original": "one", "corrected": "one,", "explanation": "'one' என்பதற்குப் பிறகு காற்புள்ளி சேர்க்கவும்."},
+            ],
+            "explanation": "'go' என்பதற்குப் பதிலாக 'went' பயன்படுத்தவும்.",
+        }
+        with self.assertLogs("talvy.tutor", level="WARNING") as logs, self.provider(lambda request: httpx.Response(200, json=completion(mixed))):
+            self.assertEqual((await self.review(text, "ta")).status_code, 502)
+        self.assertIn("optional_punctuation_only", "\n".join(logs.output))
+
+    async def test_apostrophe_contraction_fix_is_not_treated_as_optional_comma(self):
+        text = "I dont know the answer."
+        result = {
+            **feedback("ta", text=text, correct=False),
+            "corrected_english": "I don't know the answer.",
+            "natural_english": "I don't know the answer.",
+            "mistakes": [{"original": "dont", "corrected": "don't", "explanation": "'dont' என்பதற்கு சரியான வடிவம் 'don't'."}],
+            "explanation": "'dont' என்பதற்குப் பதிலாக 'don't' என்று எழுதுங்கள்.",
+        }
+        with self.provider(lambda request: httpx.Response(200, json=completion(result))):
+            response = await self.review(text, "ta")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["corrected_english"], "I don't know the answer.")
+
+    async def test_optional_comma_insertion_and_removal_fallback_after_repair_exhaustion(self):
+        cases = (
+            (
+                "Add it as a new log and change the old one and now break the gate.",
+                "Add it as a new log and change the old one, and now break the gate.",
+                "one", "one,",
+            ),
+            (
+                "I opened the door, and walked inside.",
+                "I opened the door and walked inside.",
+                "door,", "door",
+            ),
+        )
+        for text, altered, before, after in cases:
+            comma_only = {
+                **feedback("ta", text=text, correct=False),
+                "corrected_english": altered,
+                "natural_english": altered,
+                "mistakes": [{"original": before, "corrected": after, "explanation": "காற்புள்ளி மாற்றம்."}],
+                "explanation": "காற்புள்ளி மாற்றம்.",
+            }
+            calls = []
+
+            def handler(request):
+                calls.append(json.loads(request.content))
+                return httpx.Response(200, json=completion(comma_only))
+
+            with self.subTest(text=text), self.assertLogs("talvy.tutor", level="INFO") as logs, self.provider(handler):
+                response = await self.review(text, "ta")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(calls), 2)
+            body = response.json()
+            self.assertTrue(body["is_correct"])
+            self.assertEqual(body["mistakes"], [])
+            self.assertEqual(body["corrected_english"], text)
+            self.assertEqual(body["natural_english"], text)
+            self.assertEqual(body["explanation_language"], "ta")
+            self.assertIn("இலக்கணத் திருத்தம் தேவையில்லை", body["explanation"])
+            output = "\n".join(logs.output)
+            self.assertIn("event=tutor_optional_comma_fallback", output)
+            self.assertNotIn(text, output)
+
+    async def test_optional_comma_fallback_respects_all_ten_languages(self):
+        text = "I closed the notebook and stood up to leave."
+        altered = "I closed the notebook, and stood up to leave."
+        for language_id in LANGUAGES:
+            comma_only = {
+                **feedback(language_id.value, text=text, correct=False),
+                "corrected_english": altered,
+                "natural_english": altered,
+                "mistakes": [{"original": "notebook", "corrected": "notebook,", "explanation": EXPLANATIONS[language_id.value]}],
+                "explanation": EXPLANATIONS[language_id.value],
+            }
+            with self.subTest(language=language_id.value), self.provider(lambda request: httpx.Response(200, json=completion(comma_only))):
+                response = await self.review(text, language_id.value)
+            self.assertEqual(response.status_code, 200)
+            body = response.json()
+            self.assertTrue(body["is_correct"])
+            self.assertEqual(body["mistakes"], [])
+            self.assertEqual(body["corrected_english"], text)
+            self.assertEqual(body["natural_english"], text)
+            self.assertEqual(body["explanation_language"], language_id.value)
+
+    async def test_optional_comma_with_spelling_error_never_uses_fallback(self):
+        text = "I recieved the old one and now break the gate."
+        mixed = {
+            **feedback("ta", text=text, correct=False),
+            "corrected_english": "I received the old one, and now break the gate.",
+            "natural_english": "I received the old one, and now break the gate.",
+            "mistakes": [
+                {"original": "recieved", "corrected": "received", "explanation": "'received' சரியானது."},
+                {"original": "one", "corrected": "one,", "explanation": "காற்புள்ளி சேர்க்கவும்."},
+            ],
+            "explanation": "'recieved' என்பதற்குப் பதிலாக 'received' பயன்படுத்தவும்.",
+        }
+        with self.provider(lambda request: httpx.Response(200, json=completion(mixed))):
+            self.assertEqual((await self.review(text, "ta")).status_code, 502)
+
+    async def test_missing_mistake_entry_for_second_changed_verb_triggers_repair(self):
+        text = "Yesterday I go to the office and meet my manager."
+        corrected = "Yesterday I went to the office and met my manager."
+        partial = {
+            **feedback("ta", text=text, correct=False),
+            "corrected_english": corrected,
+            "natural_english": corrected,
+            "mistakes": [
+                {"original": "go", "corrected": "went", "explanation": "'go' கடந்த காலத்தில் 'went'."},
+            ],
+            "explanation": "'go' மற்றும் 'meet' ஆகியவை கடந்த காலமாக மாற வேண்டும்.",
+        }
+        complete = {
+            **partial,
+            "mistakes": [
+                {"original": "go", "corrected": "went", "explanation": "'go' கடந்த காலத்தில் 'went'."},
+                {"original": "meet", "corrected": "met", "explanation": "'meet' கடந்த காலத்தில் 'met'."},
+            ],
+        }
+        calls = []
+
+        def handler(request):
+            calls.append(json.loads(request.content))
+            return httpx.Response(200, json=completion(partial if len(calls) == 1 else complete))
+
+        with self.assertLogs("talvy.tutor", level="WARNING") as logs, self.provider(handler):
+            response = await self.review(text, "ta")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(response.json()["mistakes"]), 2)
+        self.assertIn("missing_mistake_entry", "\n".join(logs.output))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,452 @@
+{
+  "generated_at_utc": "2026-12-26T08:10:35.325883+00:00",
+  "mode": "live_local_backend_real_sarvam",
+  "synthetic_inputs_only": true,
+  "languages": [
+    {
+      "id": "ta",
+      "name": "Tamil",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.7,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "இந்த வாக்கியத்தில் எந்த திருத்தமும் தேவையில்லை. இது சரியான ஆங்கிலம்.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 2.37,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "நேற்று என்பது கடந்த காலத்தைக் குறிப்பதால், 'go' என்பதை 'went' என மாற்ற வேண்டும்.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Great job using the time word 'Yesterday' to show when the action happened!"
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "எனக்கு ஆங்கிலம் கற்றுக் கொள்வதில் விருப்பம்."
+        }
+      ]
+    },
+    {
+      "id": "hi",
+      "name": "Hindi",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 6.53,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "इस वाक्य में कोई गलती नहीं है। यह वाक्य सही है।",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great that you enjoy learning English!"
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 2.6,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "आपने 'go' का गलत काल प्रयोग किया है। भूतकाल में 'go' का सही रूप 'went' है।",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Good job! You went to the market yesterday."
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "मुझे अंग्रेज़ी सीखना अच्छा लगता है।"
+        }
+      ]
+    },
+    {
+      "id": "te",
+      "name": "Telugu",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.55,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "ఈ వాక్యం వ్యాకరణపరంగా సరైనది. ఎటువంటి మార్పు అవసరం లేదు.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work with your English studies."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 2.41,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "go యొక్క past tense form went. Yesterday అనేది past time word, కాబట్టి go బదులు went వాడాలి.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Good job! You went to the market yesterday."
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "నాకు ఆంగ్లం నేర్చుకోవడం ఇష్టం."
+        }
+      ]
+    },
+    {
+      "id": "kn",
+      "name": "Kannada",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 1.82,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "ಯಾವುದೇ ತಪ್ಪುಗಳಿಲ್ಲ. ವಾಕ್ಯವು ಸರಿಯಾಗಿ ಇದೆ.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 1.9,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "go ಎಂಬ ಪದವು ಹಿಂದಿನ ಕಾಲವನ್ನು ಸೂಚಿಸುತ್ತದೆ, ಆದ್ದರಿಂದ went ಎಂಬ ಪದವನ್ನು ಬಳಸಬೇಕು.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Good job using the past time word 'Yesterday'!"
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "ನನಗೆ ಇಂಗ್ಲಿಷ್ ಕಲಿಯುವುದು ತುಂಬಾ ಇಷ್ಟ."
+        }
+      ]
+    },
+    {
+      "id": "ml",
+      "name": "Malayalam",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.35,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "ഈ വാക്യത്തിൽ തിരുത്തലുകൾ ആവശ്യമില്ല. ഇത് ശരിയായി എഴുതിയിരിക്കുന്നു.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 1.32,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "കഴിഞ്ഞ കാലത്തെ ക്രിയയായതിനാൽ 'go' എന്നതിനെ 'went' എന്നാക്കി മാറ്റണം.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Great job! You went to the market yesterday."
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "എനിക്ക് ഇംഗ്ലീഷ് പഠിക്കുന്നത് ഇഷ്ടമാണ്."
+        }
+      ]
+    },
+    {
+      "id": "bn",
+      "name": "Bengali",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 1.79,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "আপনার বাক্যটি ব্যাকরণগতভাবে সঠিক। কোনো সংশোধন প্রয়োজন নেই।",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's wonderful! Keep up the great work with your English studies."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 1.85,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "গতকালের কাজের জন্য আমরা past tense ব্যবহার করি। তাই 'go' এর বদলে 'went' ব্যবহার করা উচিত।",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Great job! You went to the market yesterday."
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "আমি ইংরেজি শিখতে পছন্দ করি।"
+        }
+      ]
+    },
+    {
+      "id": "mr",
+      "name": "Marathi",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 1.84,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "हे वाक्य व्याकरणाने योग्य आहे. येथे कोणतेही सुधारणा करण्याची गरज नाही.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work with your English studies."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 1.49,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "मूळ वाक्यात 'go' हे वर्तमानकाळात आहे, पण 'Yesterday' मुळे वाक्य भूतकाळात असावे. म्हणून 'go' चे 'went' केले.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "You went to the market yesterday — that sounds like a nice trip!"
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "मला इंग्रजी शिकणे आवडते."
+        }
+      ]
+    },
+    {
+      "id": "gu",
+      "name": "Gujarati",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.59,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "આ વાક્ય વ્યાકરણની રીતે સાચું છે, તેથી કોઈ સુધારાની જરૂર નથી.",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's wonderful! Keep up the good work."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 2.18,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "જ્યારે ભૂતકાળની વાત કરીએ ત્યારે 'go' ની જગ્યાએ 'went' વાપરવું જોઈએ, કારણ કે 'Yesterday' એ ભૂતકાળનો સમય દર્શાવે છે.",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Great job! You went to the market yesterday."
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "મને અંગ્રેજી શીખવું ગમે છે."
+        }
+      ]
+    },
+    {
+      "id": "pa",
+      "name": "Punjabi",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.27,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "ਇਹ ਵਾਕ ਵਿਆਕਰਣ ਪੱਖੋਂ ਸਹੀ ਹੈ। ਕੋਈ ਸੁਧਾਰ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ।",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's wonderful! Keep up the great work with your English studies."
+        },
+        {
+          "kind": "grammar",
+          "status": 502,
+          "seconds": 6.85,
+          "passed": false
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "ਮੈਨੂੰ ਅੰਗਰੇਜ਼ੀ ਸਿੱਖਣ ਵਿੱਚ ਬਹੁਤ ਅਨੰਦ ਆਉਂਦਾ ਹੈ।"
+        }
+      ]
+    },
+    {
+      "id": "or",
+      "name": "Odia",
+      "checks": [
+        {
+          "kind": "correct",
+          "status": 200,
+          "seconds": 2.41,
+          "passed": true,
+          "corrected_english": "I enjoy learning English.",
+          "explanation": "ଏହି ବାକ୍ୟଟି ଠିକ୍ ଅଟେ। ଏଥିରେ କୌଣସି ଭୁଲ୍ ନାହିଁ, ତେଣୁ ସଂଶୋଧନ ଦରକାର ନାହିଁ।",
+          "natural_english": "I enjoy learning English.",
+          "tutor_reply_english": "That's great! Keep up the good work with your English studies."
+        },
+        {
+          "kind": "grammar",
+          "status": 200,
+          "seconds": 2.83,
+          "passed": true,
+          "corrected_english": "Yesterday I went to the market.",
+          "explanation": "ଅତୀତ କାଳରେ 'go' ର ସଠିକ୍ ରୂପ 'went' ହୋଇଥାଏ, କାରଣ 'Yesterday' ଅତୀତ ସମୟକୁ ସୂଚାଏ।",
+          "natural_english": "Yesterday I went to the market.",
+          "tutor_reply_english": "Great job using 'Yesterday' to show when the action happened!"
+        },
+        {
+          "kind": "mayura",
+          "status": 200,
+          "passed": true,
+          "translated_text": "ମୁଁ ଇଂରାଜୀ ଶିଖିବାକୁ ପସନ୍ଦ କରେ।"
+        }
+      ]
+    }
+  ],
+  "quality_samples": [
+    {
+      "input": "I recieved your mesage yesterday.",
+      "status": 200,
+      "passed": true,
+      "corrected_english": "I received your message yesterday.",
+      "explanation": "நீங்கள் 'received' மற்றும் 'message' ஆகிய சொற்களின் எழுத்துக்கூட்டை சரிசெய்ய வேண்டும்.",
+      "natural_english": "I got your message yesterday.",
+      "tutor_reply_english": "Thank you for letting me know! That's great."
+    },
+    {
+      "input": "She is teacher.",
+      "status": 502,
+      "passed": false
+    },
+    {
+      "input": "I am interested learning English.",
+      "status": 200,
+      "passed": true,
+      "corrected_english": "I am interested in learning English.",
+      "explanation": "ஆங்கிலத்தில் 'interested' என்ற சொல்லுக்குப் பிறகு 'in' என்ற முன்னிடைச்சொல் தேவை. 'interested in' என்பது சரியான பயன்பாடு.",
+      "natural_english": "I am interested in learning English.",
+      "tutor_reply_english": "That's great! Learning English is a wonderful goal."
+    },
+    {
+      "input": "She have finished her work.",
+      "status": 200,
+      "passed": true,
+      "corrected_english": "She has finished her work.",
+      "explanation": "இந்த வாக்கியத்தில் 'have' என்பதை 'has' என்று மாற்ற வேண்டும், ஏனெனில் இது மூன்றாம் நபர் ஒருமைக்கு பயன்படுத்தப்படுகிறது.",
+      "natural_english": "She has already finished her work.",
+      "tutor_reply_english": "That's great! She has completed her work successfully."
+    }
+  ],
+  "bulbul": {
+    "status": 200,
+    "passed": true,
+    "duration_seconds": 1.76,
+    "bytes": 77660
+  },
+  "saaras": {
+    "status": 200,
+    "passed": true,
+    "transcript": "I enjoy learning English."
+  },
+  "all_checks_passed": false,
+  "manual_rechecks": [
+    {
+      "language": "pa",
+      "input": "Yesterday I go to the market.",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:14:07.711519+00:00",
+      "passed": true,
+      "corrected_english": "Yesterday I went to the market.",
+      "explanation": "ਇਹ 'go' ਗਲਤ ਕਾਲ ਹੈ, ਪਿਛਲਾ ਸਮਾਂ ਦੱਸਣ ਲਈ 'went' ਵਰਤੋ।",
+      "natural_english": "Yesterday I went to the market.",
+      "tutor_reply_english": "Great job! You went to the market yesterday."
+    },
+    {
+      "language": "ta",
+      "input": "She is teacher.",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:14:09.681677+00:00",
+      "passed": true,
+      "corrected_english": "She is a teacher.",
+      "explanation": "ஆர்ட்டிக்கிள் 'a' சேர்க்கப்பட்டது, ஏனெனில் 'teacher' என்பது ஒருமை பெயர்ச்சொல்.",
+      "natural_english": "She is a teacher.",
+      "tutor_reply_english": "That's a great sentence about her job!"
+    },
+    {
+      "language": "kn",
+      "input": "Yesterday I go to the market.",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:19:33.211223+00:00",
+      "passed": true,
+      "corrected_english": "Yesterday I went to the market.",
+      "explanation": "ನಿಮ್ಮ ವಾಕ್ಯದಲ್ಲಿ 'go' ಎಂಬ ಪದವು ಭೂತಕಾಲದಲ್ಲಿ 'went' ಆಗಬೇಕು, ಏಕೆಂದರೆ 'Yesterday' ಎಂಬ ಪದವು ಹಿಂದಿನ ಸಮಯವನ್ನು ಸೂಚಿಸುತ್ತದೆ.",
+      "natural_english": "Yesterday I went to the market.",
+      "tutor_reply_english": "Great job using a time word to show when the action happened!"
+    },
+    {
+      "language": "te",
+      "input": "Yesterday I go to the market.",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:19:38.900595+00:00",
+      "passed": true,
+      "corrected_english": "Yesterday I went to the market.",
+      "explanation": "గతంలో జరిగిన పనిని చెప్పేటప్పుడు, 'go' బదులు 'went' వాడాలి. ఇది గత కాలపు క్రియ.",
+      "natural_english": "Yesterday I went to the market.",
+      "tutor_reply_english": "Good job! Using the past tense for 'Yesterday' is the right choice."
+    },
+    {
+      "language": "ta",
+      "input": "She have finished her work.",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:19:41.244348+00:00",
+      "passed": true,
+      "corrected_english": "She has finished her work.",
+      "explanation": "நபர் ஒருமை, மூன்றாம் நபர் ஒருமைக்கு 'has' பயன்படுத்த வேண்டும்.",
+      "natural_english": "She has already finished her work.",
+      "tutor_reply_english": "Great job! She has completed her work."
+    },
+    {
+      "language": "ta",
+      "input": "She have finished her work.",
+      "kind": "timing_guard_recheck",
+      "status": 502,
+      "checked_at_utc": "2026-12-26T08:22:22.209468+00:00",
+      "passed": false
+    },
+    {
+      "language": "ta",
+      "input": "She have finished her work.",
+      "kind": "grammar_label_and_timing_recheck",
+      "status": 200,
+      "checked_at_utc": "2026-12-26T08:23:38.696760+00:00",
+      "passed": true,
+      "corrected_english": "She has finished her work.",
+      "explanation": "இங்கு 'She' என்ற சொல் ஒருமைப் பெயர்ச்சொல். அதனால் 'have' என்பதற்குப் பதிலாக 'has' பயன்படுத்த வேண்டும்.",
+      "natural_english": "She has finished her work.",
+      "tutor_reply_english": "Good job! She has completed her work."
+    }
+  ],
+  "automated_check_scope": "HTTP status, selected language ID, native-script presence, expected English edit and populated feedback fields; not semantic teaching certification.",
+  "quality_notes": [
+    "Initial Kannada grammar summary incorrectly described go as a past form; shared tense instructions were clarified and the case was rechecked.",
+    "Initial Telugu explanation mixed English grammar terminology; native-language teaching instructions were clarified.",
+    "An initial optional natural suggestion added already to a present-perfect example; meaning-preservation instructions were clarified. Semantic equivalence still needs human review."
+  ]
+}

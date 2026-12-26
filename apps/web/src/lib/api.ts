@@ -1,4 +1,4 @@
-import type { Language, TutorFeedback } from '../features/practice/types'
+import type { Language, Transcription, Translation, TutorFeedback } from '../features/practice/types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
@@ -18,7 +18,7 @@ export class PracticeInputError extends Error {
   }
 }
 
-async function request(path: string, options: RequestInit, signal?: AbortSignal, explanationLanguage?: string): Promise<unknown> {
+async function request(path: string, options: RequestInit, signal?: AbortSignal, explanationLanguage?: string, binary = false): Promise<unknown> {
   const controller = new AbortController()
   let timedOut = false
   const cancel = () => controller.abort()
@@ -44,7 +44,33 @@ async function request(path: string, options: RequestInit, signal?: AbortSignal,
         503: 'The tutor is unavailable. Check the backend configuration or try again later.',
         504: 'The tutor took too long. Please try again; your text has been kept.',
       }
+      if (path === '/api/transcriptions') {
+        const transcriptionErrors: Record<number, string> = {
+          400: 'The recording could not be read. Try recording a short English sentence again.',
+          413: 'The recording is too large. Keep it under 10 MB.',
+          415: 'This recording format is not supported. Try another browser.',
+          422: 'The recording could not be uploaded. Please record it again.',
+          429: 'Transcription is busy. Please wait before recording again.',
+          502: 'The recording could not be transcribed. Please try again.',
+          503: 'Transcription is unavailable right now. Please try again later.',
+          504: 'Transcription took too long. Your typed text has been kept.',
+        }
+        throw new Error(transcriptionErrors[response.status] || 'Transcription failed. Your typed text has been kept.')
+      }
+      if (path === '/api/speech' || path === '/api/translations') {
+        const tool = path === '/api/speech' ? 'Audio' : 'Translation'
+        throw new Error(response.status === 422 ? `${tool} needs a supported English sentence within the displayed limit.`
+          : response.status === 429 ? `${tool} is busy. Please wait and try again.`
+          : response.status === 504 ? `${tool} took too long. Please try again.`
+          : `${tool} is unavailable right now. Please try again.`)
+      }
       throw new Error(messages[response.status] || 'The request could not be completed. Please try again.')
+    }
+    if (binary) {
+      if (!response.headers.get('Content-Type')?.startsWith('audio/wav')) throw new Error('Audio could not be read. Please try again.')
+      const audio = await response.blob()
+      if (!audio.size || audio.size > 8 * 1024 * 1024) throw new Error('Audio could not be read. Please try again.')
+      return audio
     }
     return await response.json()
   } catch (error) {
@@ -91,4 +117,35 @@ export async function reviewText(text: string, language: string, signal?: AbortS
     throw new Error('The backend returned inconsistent feedback. Please try again.')
   }
   return data as unknown as TutorFeedback
+}
+
+export async function createSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
+  return await request('/api/speech', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
+  }, signal, undefined, true) as Blob
+}
+
+export async function translateSentence(text: string, language: string, signal?: AbortSignal): Promise<Translation> {
+  const data = await request('/api/translations', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, explanation_language: language }),
+  }, signal)
+  if (!isRecord(data) || data.original_text !== text || data.explanation_language !== language
+    || typeof data.translated_text !== 'string' || !data.translated_text.trim()) {
+    throw new Error('Translation did not match your sentence and selected language. Please try again.')
+  }
+  return data as unknown as Translation
+}
+
+export async function transcribeAudio(audio: Blob, filename: string, signal?: AbortSignal): Promise<Transcription> {
+  if (!audio.size) throw new Error('The recording was empty. Please record again.')
+  if (audio.size > 10 * 1024 * 1024) throw new Error('The recording is too large. Keep it under 10 MB.')
+  const form = new FormData()
+  form.append('file', audio, filename)
+  // The browser supplies the multipart boundary; never set Content-Type here.
+  const data = await request('/api/transcriptions', { method: 'POST', body: form }, signal)
+  if (!isRecord(data) || typeof data.transcript !== 'string' || !data.transcript.trim()) {
+    throw new Error('No speech was recognised. Please record a clear English sentence again.')
+  }
+  return { transcript: data.transcript }
 }

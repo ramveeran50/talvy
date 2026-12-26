@@ -94,12 +94,12 @@ h1, h2, h3 { line-height: 1.2; }
 .tooltip-wrap:hover .control-tooltip, .tooltip-wrap:focus-within .control-tooltip { display: block; }
 .section-space { padding-block: 84px; }
 
-/* Both pages share the T / sound mark, control sizes, and theme semantics. */
-.brand { display: inline-flex; align-items: center; gap: 9px; font-size: 31px; font-weight: 700; letter-spacing: -1.7px; line-height: 1; flex-shrink: 0; }
-.brand-symbol { display: inline-flex; width: 28px; height: 30px; color: var(--accent); }
+/* Both pages share the geometric TALVY mark, control sizes, and theme semantics. */
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 31px; font-weight: 700; letter-spacing: -1.4px; line-height: 1; flex-shrink: 0; }
+.brand-symbol { display: inline-flex; width: 28px; height: 28px; color: var(--text); }
 .brand-symbol svg { width: 100%; height: 100%; }
-.brand-period { color: var(--accent); }
-.brand-monochrome .brand-symbol, .brand-monochrome .brand-period { color: inherit; }
+:root[data-theme="dark"] .brand-symbol, .brand-light .brand-symbol { color: #B5D376; }
+.brand-monochrome .brand-symbol { color: inherit; }
 .site-header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border); background: var(--bg); transition: background-color .18s, border-color .18s; }
 .navigation { height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 28px; position: relative; }
 .desktop-links { display: flex; gap: 30px; }
@@ -210,7 +210,7 @@ h1, h2, h3 { line-height: 1.2; }
 .closing-note { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 25px; border-top: 1px solid var(--border); margin-top: 60px; padding-top: 36px; }
 .closing-note h2 { font-family: var(--font-display); font-weight: 500; font-size: 29px; letter-spacing: -1.1px; margin-top: 10px; }
 .site-footer { background: var(--footer-bg); color: var(--footer-text); padding-top: 46px; }
-.site-footer .brand-symbol, .site-footer .brand-period { color: var(--footer-text); }
+.site-footer .brand-symbol { color: #B5D376; }
 .footer-main { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 45px; padding-bottom: 42px; }
 .footer-brand p, .footer-about p:not(.eyebrow) { color: var(--footer-secondary); font-size: 14px; line-height: 1.85; }
 .footer-brand p { margin-top: 19px; }

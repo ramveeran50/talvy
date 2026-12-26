@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     )
     sarvam_stt_timeout_seconds: float = Field(default=45, gt=0, le=120)
     sarvam_tutor_timeout_seconds: float = Field(default=45, gt=0, le=120)
+    sarvam_learning_timeout_seconds: float = Field(default=45, gt=0, le=120)
 
     cors_origins: list[str] = [
         "http://127.0.0.1:5173",

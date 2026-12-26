@@ -9,6 +9,7 @@ from app.schemas.language import LanguageId
 from app.routes.languages import router as languages_router
 from app.routes.transcriptions import router as transcriptions_router
 from app.routes.tutor import router as tutor_router
+from app.routes.learning import router as learning_router
 
 app = FastAPI(title="TALVY API", version="0.1.0")
 
@@ -45,6 +46,7 @@ app.add_middleware(
 app.include_router(transcriptions_router, prefix="/api")
 app.include_router(languages_router, prefix="/api")
 app.include_router(tutor_router, prefix="/api")
+app.include_router(learning_router, prefix="/api")
 
 
 @app.get("/health", tags=["health"])

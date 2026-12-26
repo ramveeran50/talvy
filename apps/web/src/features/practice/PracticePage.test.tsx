@@ -45,15 +45,31 @@ describe('language selections', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Get feedback' }))
     await screen.findByRole('heading', { name: 'No grammar changes needed' })
     expect(reviewText).toHaveBeenCalledWith(text, id, expect.any(AbortSignal))
-    expect(screen.getByText(nativeName).getAttribute('lang')).toBe(id)
+    expect(screen.getByText(nativeName, { selector: 'p' }).getAttribute('lang')).toBe(id)
     expect(screen.getByText(`Explanation · ${englishName}`)).toBeTruthy()
     expect(screen.getByText('Another natural way · optional')).toBeTruthy()
+  })
+
+  it.each(languageRows)('renders actual correction, natural suggestion and tutor reply for %s', async (id, englishName, nativeName) => {
+    const original = 'Yesterday I go to the market.'
+    vi.mocked(reviewText).mockResolvedValue({ ...result(id, nativeName), original_text: original,
+      corrected_english: 'Yesterday I went to the market.', is_correct: false,
+      mistakes: [{ original: 'go', corrected: 'went', explanation: nativeName }],
+      natural_english: 'I went to the market yesterday.' })
+    await ready(); chooseLanguage(id); enterText(original)
+    fireEvent.click(screen.getByRole('button', { name: 'Get feedback' }))
+    await screen.findByText('Yesterday I went to the market.')
+    expect(screen.getByText('I went to the market yesterday.').getAttribute('lang')).toBe('en')
+    expect(screen.getByText('Keep practising every day.').getAttribute('lang')).toBe('en')
+    expect(screen.getByText(`Explanation · ${englishName}`)).toBeTruthy()
+    expect(screen.getAllByText(nativeName).every(item => item.getAttribute('lang') === id)).toBe(true)
+    expect(reviewText).toHaveBeenCalledWith(original, id, expect.any(AbortSignal))
   })
 })
 
 it('shows the empty state and rejects blank input without a request', async () => {
   await ready()
-  expect(screen.getByText('A little clarity starts here.')).toBeTruthy()
+  expect(screen.getByText('Your real tutor feedback will appear after you submit your English text.')).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Get feedback' }) as HTMLButtonElement).disabled).toBe(true)
   enterText('   ')
   fireEvent.submit(screen.getByRole('button', { name: 'Get feedback' }).closest('form')!)
@@ -82,7 +98,7 @@ it('shows loading, prevents duplicate submission and ignores a cancelled result'
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   await act(async () => resolve(result()))
   expect(screen.queryByText('No grammar changes needed')).toBeNull()
-  expect(screen.getByText('A little clarity starts here.')).toBeTruthy()
+  expect(screen.getByText('Your real tutor feedback will appear after you submit your English text.')).toBeTruthy()
 })
 
 it('retains learner input on failure and can retry', async () => {
@@ -102,7 +118,7 @@ it('clears old feedback when the selected language or text changes', async () =>
   await screen.findByText('No grammar changes needed')
   chooseLanguage('hi')
   expect(screen.queryByText('No grammar changes needed')).toBeNull()
-  expect(screen.getByText('A little clarity starts here.')).toBeTruthy()
+  expect(screen.getByText('Your real tutor feedback will appear after you submit your English text.')).toBeTruthy()
 })
 
 it('offers a retry if languages cannot be fetched', async () => {
@@ -177,4 +193,50 @@ it('ignores a late validation rejection from a cancelled request', async () => {
   await act(async () => rejectOld(new PracticeInputError('unintelligible_input', 'புரியவில்லை.', 'ta')))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('heading', { name: 'No grammar changes needed' })).toBeTruthy()
+})
+
+it('flags an incomplete sentence without showing a fabricated optional rewrite', async () => {
+  const incomplete = "Skyroot built Vikram S, India's first"
+  const explanation = 'இந்த வாக்கியம் முழுமையடையவில்லை எனத் தெரிகிறது. தயவுசெய்து உங்கள் கருத்தை முழுமையாக எழுதுங்கள்.'
+  vi.mocked(reviewText).mockResolvedValue({
+    original_text: incomplete,
+    corrected_english: incomplete,
+    is_correct: true,
+    mistakes: [],
+    explanation,
+    explanation_language: 'ta',
+    natural_english: incomplete,
+    tutor_reply_english: 'This sentence appears incomplete. Please finish your thought and submit it again.',
+  })
+  await ready()
+  enterText(incomplete)
+  fireEvent.click(screen.getByRole('button', { name: 'Get feedback' }))
+  await screen.findByRole('heading', { name: 'Sentence appears incomplete' })
+  expect(screen.queryByText('No grammar changes needed')).toBeNull()
+  expect(screen.queryByText('Another natural way · optional')).toBeNull()
+  expect(screen.getByText(explanation).getAttribute('lang')).toBe('ta')
+  expect(screen.getByText(incomplete, { selector: '.practice-correction p' })).toBeTruthy()
+})
+
+it('deduplicates Tamil explanations that differ only in trailing punctuation or whitespace', async () => {
+  const original = 'Yesterday I go to the market.'
+  vi.mocked(reviewText).mockResolvedValue({
+    ...result(),
+    original_text: original,
+    corrected_english: 'Yesterday I went to the market.',
+    is_correct: false,
+    mistakes: [{
+      original: 'go',
+      corrected: 'went',
+      explanation: "கடந்த காலத்தில்   'go' பதிலாக 'went' பயன்படுத்தவும்",
+    }],
+    explanation: "கடந்த காலத்தில் 'go' பதிலாக 'went' பயன்படுத்தவும்.",
+    natural_english: 'Yesterday I went to the market.',
+  })
+  await ready()
+  enterText(original)
+  fireEvent.click(screen.getByRole('button', { name: 'Get feedback' }))
+  await screen.findByText('Yesterday I went to the market.')
+  expect(screen.getAllByText(/கடந்த காலத்தில்/).length).toBe(1)
+  expect(screen.queryByText('Another natural way · optional')).toBeNull()
 })

@@ -143,6 +143,7 @@ class LanguageEndpointTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(set(document["paths"]), {
             "/health", "/api/transcriptions", "/api/languages", "/api/tutor",
+            "/api/speech", "/api/translations",
         })
 
 

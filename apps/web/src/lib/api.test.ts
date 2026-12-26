@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getLanguages, PracticeInputError, reviewText } from './api'
+import { createSpeech, getLanguages, PracticeInputError, reviewText, translateSentence } from './api'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 const feedback = { original_text: 'Hello.', corrected_english: 'Hello.', is_correct: true, mistakes: [], explanation: 'வணக்கம்', explanation_language: 'ta', natural_english: 'Hello!', tutor_reply_english: 'Hello there.' }
@@ -81,4 +81,28 @@ it('ignores unknown input codes and arbitrary response fields', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: [{ code, msg: 'PRIVATE_BODY', localized_message: 'PRIVATE_BODY', explanation_language: 'ta' }] }), { status: 422 })))
     await expect(reviewText('Hello.', 'ta')).rejects.toThrow('Check your text')
   }
+})
+
+it('sends English speech to the backend and requires actual audio', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([82, 73, 70, 70]), { headers: { 'Content-Type': 'audio/wav' } }))
+  vi.stubGlobal('fetch', fetchMock)
+  expect((await createSpeech('Hello.')).size).toBe(4)
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ text: 'Hello.' })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { headers: { 'Content-Type': 'application/json' } })))
+  await expect(createSpeech('Hello.')).rejects.toThrow('Audio could not be read')
+})
+
+it.each(['ta', 'hi', 'te', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or'])('preserves %s in translation requests and responses', async language => {
+  const translated = { original_text: 'Hello.', translated_text: 'Mock native content', explanation_language: language }
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(translated)))
+  vi.stubGlobal('fetch', fetchMock)
+  expect(await translateSentence('Hello.', language)).toEqual(translated)
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ text: 'Hello.', explanation_language: language })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...translated, explanation_language: 'unrequested' }))))
+  await expect(translateSentence('Hello.', language)).rejects.toThrow('selected language')
+})
+
+it.each(['/api/speech', '/api/translations'])('hides provider errors for %s', async path => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('PRIVATE_PROVIDER_BODY', { status: 502 })))
+  await expect(path === '/api/speech' ? createSpeech('Hello.') : translateSentence('Hello.', 'ta')).rejects.toThrow('unavailable')
 })

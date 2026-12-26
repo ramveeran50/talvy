@@ -1,0 +1,25 @@
+/* Scoped additions: existing page layout, colours and type tokens stay intact. */
+.demo-feedback-stack { display: grid; min-height: 92px; }
+.demo-explanation-layer { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transform: translateY(8px); pointer-events: none; transition: opacity 300ms ease-out, transform 300ms ease-out; }
+.demo-explanation-layer.is-current { opacity: 1; visibility: visible; transform: translateY(0); }
+.demo-explanation-layer.is-leaving { visibility: visible; transform: translateY(-8px); }
+.language-marquee { flex: 1; min-width: 0; max-width: 100%; overflow: hidden; padding-inline: 24px; color: var(--text-secondary); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.language-marquee-track { display: flex; width: max-content; min-width: 200%; animation: language-marquee-scroll 40s linear infinite; }
+.language-marquee-list { display: flex; flex-shrink: 0; min-width: 50%; align-items: center; justify-content: space-between; gap: 26px; padding: 0 26px 0 0; }
+.language-marquee button { display: inline-block; flex-shrink: 0; border: 0; border-radius: 0; background: transparent; padding: 8px 0; color: inherit; font-size: 15px; line-height: 1.8; white-space: nowrap; }
+.language-marquee button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--accent); }
+.language-marquee button:focus-visible { outline-offset: -2px; }
+.language-marquee:hover .language-marquee-track, .language-marquee[data-paused="true"] .language-marquee-track { animation-play-state: paused; }
+/* Keyboard focus uses the original list as a static, internally scrollable row. */
+.language-marquee:focus-within .language-marquee-track { animation: none; transform: none; }
+@keyframes language-marquee-scroll { to { transform: translateX(-50%); } }
+@media (max-width: 850px) { .hero-note > .language-marquee { align-self: stretch; } }
+@media (max-width: 600px) { .hero-note > .language-marquee { flex: none; width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .demo-explanation-layer { transition: none; transform: none; }
+  .demo-explanation-layer.is-leaving { visibility: hidden; transform: none; }
+  .language-marquee { overflow: visible; padding-inline: 0; mask-image: none; }
+  .language-marquee-track { animation: none; width: auto; min-width: 0; transform: none; }
+  .language-marquee-list { flex: 1; min-width: 0; flex-wrap: wrap; gap: 10px 22px; padding: 0; }
+  .language-marquee-duplicate { display: none; }
+}
