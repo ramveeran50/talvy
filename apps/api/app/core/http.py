@@ -51,8 +51,9 @@ def status_category(status_code: int) -> str:
     return "provider_4xx"
 
 
-async def post_with_transient_retry(
+async def request_with_transient_retry(
     client: httpx.AsyncClient,
+    method: str,
     url: str,
     *,
     provider: str,
@@ -63,13 +64,18 @@ async def post_with_transient_retry(
     backoff_seconds: float | None = None,
     **kwargs: Any,
 ) -> tuple[httpx.Response, int, int]:
-    """Execute one POST with at most ONE retry for ConnectTimeout, ConnectError, or HTTP 502/503/504."""
+    """Execute one HTTP request with at most ONE retry for ConnectTimeout, ConnectError, or HTTP 502/503/504."""
     retry_count = 0
     delay = TRANSIENT_BACKOFF_SECONDS if backoff_seconds is None else backoff_seconds
     while True:
         call_started = monotonic()
         try:
-            response = await client.post(url, **kwargs)
+            if method == "POST":
+                response = await client.post(url, **kwargs)
+            elif method == "GET":
+                response = await client.get(url, **kwargs)
+            else:
+                response = await client.request(method, url, **kwargs)
             provider_ms = int((monotonic() - call_started) * 1000)
         except (httpx.ConnectTimeout, httpx.ConnectError) as error:
             provider_ms = int((monotonic() - call_started) * 1000)
@@ -95,3 +101,30 @@ async def post_with_transient_retry(
             continue
 
         return response, provider_ms, retry_count
+
+
+async def post_with_transient_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    provider: str,
+    operation_id: str,
+    logger: logging.Logger,
+    started: float,
+    can_retry: bool = True,
+    backoff_seconds: float | None = None,
+    **kwargs: Any,
+) -> tuple[httpx.Response, int, int]:
+    """Execute one POST with at most ONE retry for ConnectTimeout, ConnectError, or HTTP 502/503/504."""
+    return await request_with_transient_retry(
+        client,
+        "POST",
+        url,
+        provider=provider,
+        operation_id=operation_id,
+        logger=logger,
+        started=started,
+        can_retry=can_retry,
+        backoff_seconds=backoff_seconds,
+        **kwargs,
+    )

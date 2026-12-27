@@ -12,6 +12,7 @@ from app.core.http import create_shared_client, request_id_var
 from app.core.practice_input import InputCode, input_error_detail
 from app.schemas.language import LanguageId
 from app.routes.languages import router as languages_router
+from app.routes.documents import router as documents_router
 from app.routes.transcriptions import router as transcriptions_router
 from app.routes.tutor import router as tutor_router
 from app.routes.learning import router as learning_router
@@ -76,6 +77,7 @@ app.add_middleware(
 )
 
 app.include_router(transcriptions_router, prefix="/api")
+app.include_router(documents_router, prefix="/api")
 app.include_router(languages_router, prefix="/api")
 app.include_router(tutor_router, prefix="/api")
 app.include_router(learning_router, prefix="/api")

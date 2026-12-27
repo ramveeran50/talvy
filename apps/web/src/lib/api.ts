@@ -1,4 +1,4 @@
-import type { Language, Transcription, Translation, TutorFeedback } from '../features/practice/types'
+import type { DocumentJobStatus, DocumentParseResult, Language, Transcription, Translation, TutorFeedback } from '../features/practice/types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
@@ -63,6 +63,20 @@ async function request(path: string, options: RequestInit, signal?: AbortSignal,
           : response.status === 429 ? `${tool} is busy. Please wait and try again.`
           : response.status === 504 ? `${tool} took too long. Please try again.`
           : `${tool} is unavailable right now. Please try again.`)
+      }
+      if (path === '/api/documents' || path.startsWith('/api/documents/')) {
+        const docErrors: Record<number, string> = {
+          400: 'The uploaded document is empty.',
+          403: 'This document session expired. Please upload the file again.',
+          413: 'The document is too large. Keep it under 10 MB.',
+          415: 'Unsupported file type. Upload a PDF, JPG, JPEG, or PNG.',
+          422: 'Could not extract readable English text from this file (max 5 PDF pages).',
+          429: 'Document AI is busy. Please wait and try again.',
+          502: 'Document AI could not process this file. Please try again.',
+          503: 'Document AI is unavailable right now. Please try again later.',
+          504: 'Document processing took too long. Try a smaller file or fewer pages.',
+        }
+        throw new Error(docErrors[response.status] || 'Document processing failed. Your typed text has been kept.')
       }
       throw new Error(messages[response.status] || 'The request could not be completed. Please try again.')
     }
@@ -148,4 +162,98 @@ export async function transcribeAudio(audio: Blob, filename: string, signal?: Ab
     throw new Error('No speech was recognised. Please record a clear English sentence again.')
   }
   return { transcript: data.transcript }
+}
+
+const DOCUMENT_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png'])
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+
+function validDocumentPayload(data: unknown): data is Record<string, unknown> & {
+  status: 'completed' | 'partially_completed'
+  page_count: number
+  extracted_text: string
+  segments: string[]
+} {
+  return isRecord(data)
+    && (data.status === 'completed' || data.status === 'partially_completed')
+    && typeof data.page_count === 'number' && data.page_count >= 1
+    && typeof data.extracted_text === 'string' && data.extracted_text.trim().length > 0
+    && Array.isArray(data.segments) && data.segments.length > 0
+    && data.segments.every((seg: unknown) => typeof seg === 'string' && seg.trim().length > 0)
+}
+
+export async function getDocumentJob(jobHandle: string, signal?: AbortSignal): Promise<DocumentJobStatus & { job_id?: string }> {
+  const data = await request(`/api/documents/${encodeURIComponent(jobHandle)}`, {}, signal)
+  if (!isRecord(data) || typeof data.status !== 'string') {
+    throw new Error('Document AI returned an unreadable status. Please try again.')
+  }
+  const status = data.status
+  if (!['pending', 'running', 'completed', 'partially_completed', 'failed', 'rejected'].includes(status)) {
+    throw new Error('Document AI returned an unknown status. Please try again.')
+  }
+  return {
+    status: status as DocumentJobStatus['status'],
+    page_count: typeof data.page_count === 'number' ? data.page_count : null,
+    extracted_text: typeof data.extracted_text === 'string' ? data.extracted_text : null,
+    segments: Array.isArray(data.segments) ? data.segments.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0) : [],
+  }
+}
+
+export async function parseDocument(
+  file: File,
+  signal?: AbortSignal,
+  onStatus?: (status: 'uploading' | 'polling') => void,
+  pollIntervalMs = 1000,
+): Promise<DocumentParseResult> {
+  const extMatch = /\.[^.]+$/.exec(file.name.toLowerCase())
+  if (!extMatch || !DOCUMENT_EXTENSIONS.has(extMatch[0])) {
+    throw new Error('Unsupported file type. Upload a PDF, JPG, JPEG, or PNG.')
+  }
+  if (!file.size) {
+    throw new Error('The uploaded document is empty.')
+  }
+  if (file.size > MAX_DOCUMENT_BYTES) {
+    throw new Error('The document is too large. Keep it under 10 MB.')
+  }
+  onStatus?.('uploading')
+  const form = new FormData()
+  form.append('file', file)
+  const data = await request('/api/documents', { method: 'POST', body: form }, signal)
+  if (validDocumentPayload(data)) {
+    return {
+      status: data.status,
+      page_count: data.page_count,
+      extracted_text: data.extracted_text,
+      segments: data.segments,
+    }
+  }
+  if (isRecord(data) && (data.status === 'pending' || data.status === 'running') && typeof data.job_id === 'string' && data.job_id) {
+    const handle = data.job_id
+    onStatus?.('polling')
+    while (true) {
+      await new Promise<void>((resolve, reject) => {
+        if (signal?.aborted) { reject(new DOMException('Request cancelled', 'AbortError')); return }
+        const timer = window.setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve() }, pollIntervalMs)
+        const onAbort = () => { window.clearTimeout(timer); reject(new DOMException('Request cancelled', 'AbortError')) }
+        signal?.addEventListener('abort', onAbort, { once: true })
+      })
+      const job = await getDocumentJob(handle, signal)
+      if (job.status === 'completed' || job.status === 'partially_completed') {
+        if (!job.extracted_text || !job.segments.length || !job.page_count) {
+          throw new Error('No readable English text was found in this document.')
+        }
+        return {
+          status: job.status,
+          page_count: job.page_count,
+          extracted_text: job.extracted_text,
+          segments: job.segments,
+        }
+      }
+      if (job.status === 'failed' || job.status === 'rejected') {
+        throw new Error(job.status === 'rejected'
+          ? 'Document AI rejected this file. Check the file format and try again.'
+          : 'Document AI could not process this file. Please try again.')
+      }
+    }
+  }
+  throw new Error('No readable English text was found in this document.')
 }

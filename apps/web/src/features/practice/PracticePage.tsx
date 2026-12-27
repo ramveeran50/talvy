@@ -8,7 +8,9 @@ import { PracticeLanguagePicker } from './PracticeLanguagePicker'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { TutorResult } from './TutorResult'
 import { VoiceOrb } from './VoiceOrb'
+import { DocumentUpload } from './DocumentUpload'
 import { useVoiceRecorder } from './useVoiceRecorder'
+import { useDocumentUpload } from './useDocumentUpload'
 import { usePracticeViewport } from './usePracticeViewport'
 import type { Language, TutorFeedback } from './types'
 import './practice.css'
@@ -28,6 +30,7 @@ export default function PracticePage() {
   const selectedLanguage = languages.find(language => language.id === languageId)
   const loading = state.kind === 'loading'
   const voice = useVoiceRecorder()
+  const doc = useDocumentUpload()
   const root = useRef<HTMLDivElement>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const form = useRef<HTMLFormElement>(null)
@@ -70,7 +73,7 @@ export default function PracticePage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     // The ref changes synchronously; state alone allows two submits before React renders.
-    if (activeRequest.current || loading || voice.isBusy()) return
+    if (activeRequest.current || loading || voice.isBusy() || doc.busy) return
     if (!text.trim() || text.length > MAX_TEXT || !selectedLanguage) {
       setState({ kind: 'error', message: 'Enter an English word or sentence and select an available language.' })
       return
@@ -95,7 +98,7 @@ export default function PracticePage() {
   }
 
   return (
-    <div className="practice-page" ref={root} data-action-busy={voice.busy || loading}>
+    <div className="practice-page" ref={root} data-action-busy={voice.busy || doc.busy || loading}>
       <a className="skip-link" href="#practice-main">Skip to practice</a>
       <header className="practice-header">
         <nav className="practice-navigation" aria-label="Main navigation"><Brand /><a className="practice-nav-active" href="/practice" aria-current="page"><PenLine size={16} aria-hidden="true" /> Practice</a></nav>
@@ -112,11 +115,14 @@ export default function PracticePage() {
               <textarea ref={textarea} id="learner-text" lang="en" rows={7} maxLength={MAX_TEXT} value={text} disabled={loading} placeholder="Tell us about your day, share an idea, or write something you want to say…" aria-describedby="text-help text-count" onChange={event => { setText(event.target.value); setState({ kind: 'idle' }) }} />
               <div className="practice-input-help"><p id="text-help">{text.trim() ? 'Your meaning stays yours. No perfect words required.' : 'Enter an English word or sentence to get feedback.'}</p><span id="text-count">{text.length}/{MAX_TEXT}</span></div>
               <details className="practice-privacy"><summary><Info size={16} aria-hidden="true" /> Your privacy</summary><p>Your text is sent to Sarvam AI for feedback. TALVY does not save practice history in this version. Avoid sensitive personal information.</p><p>Record up to 30 seconds. Pause audio playback before recording. Audio is sent to Sarvam AI for transcription.</p></details>
-              <div className="practice-submit-row practice-writing-actions"><Button className="practice-feedback-submit" type="submit" disabled={loading || voice.busy || loadingLanguages || !!languageError || !text.trim() || !selectedLanguage} aria-describedby="text-help practice-submit-reason">{loading ? <><LoaderCircle className="practice-spinner" size={17} /> Reviewing…</> : <>Get feedback <ArrowUpRight size={17} /></>}</Button>{loading && <Button className="practice-tutor-cancel" variant="tertiary" onClick={cancel}><X size={15} /> Cancel</Button>}<VoiceOrb voice={voice} disabled={loading} hasExistingText={!!text.trim()} onConfirm={() => {
+              <div className="practice-submit-row practice-writing-actions"><Button className="practice-feedback-submit" type="submit" disabled={loading || voice.busy || doc.busy || loadingLanguages || !!languageError || !text.trim() || !selectedLanguage} aria-describedby="text-help practice-submit-reason">{loading ? <><LoaderCircle className="practice-spinner" size={17} /> Reviewing…</> : <>Get feedback <ArrowUpRight size={17} /></>}</Button>{loading && <Button className="practice-tutor-cancel" variant="tertiary" onClick={cancel}><X size={15} /> Cancel</Button>}<VoiceOrb voice={voice} disabled={loading || doc.busy} hasExistingText={!!text.trim()} onConfirm={() => {
                 if (activeRequest.current || !voice.transcript.trim() || voice.transcript.length > MAX_TEXT) return
                 setText(voice.transcript); setState({ kind: 'idle' }); voice.reset()
+              }} /><DocumentUpload doc={doc} disabled={loading || voice.busy} hasExistingText={!!text.trim()} onConfirm={() => {
+                if (activeRequest.current || !doc.draftText.trim() || doc.draftText.length > MAX_TEXT) return
+                setText(doc.draftText); setState({ kind: 'idle' }); doc.reset()
               }} /></div>
-              <p id="practice-submit-reason" className="practice-action-reason">{loading ? 'Checking your English and preparing your explanation.' : voice.busy ? 'Finish or cancel your recording first.' : loadingLanguages ? 'Loading languages…' : languageError ? 'Retry languages before requesting feedback.' : ''}</p>
+              <p id="practice-submit-reason" className="practice-action-reason">{loading ? 'Checking your English and preparing your explanation.' : voice.busy ? 'Finish or cancel your recording first.' : doc.busy ? 'Wait for or cancel the document upload first.' : loadingLanguages ? 'Loading languages…' : languageError ? 'Retry languages before requesting feedback.' : ''}</p>
             </form>
           </section>
           <div className="practice-output" aria-busy={loading}>

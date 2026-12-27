@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSpeech, getLanguages, PracticeInputError, reviewText, translateSentence } from './api'
+import { createSpeech, getLanguages, parseDocument, PracticeInputError, reviewText, translateSentence } from './api'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 const feedback = { original_text: 'Hello.', corrected_english: 'Hello.', is_correct: true, mistakes: [], explanation: 'வணக்கம்', explanation_language: 'ta', natural_english: 'Hello!', tutor_reply_english: 'Hello there.' }
@@ -105,4 +105,76 @@ it.each(['ta', 'hi', 'te', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or'])('preserves
 it.each(['/api/speech', '/api/translations'])('hides provider errors for %s', async path => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('PRIVATE_PROVIDER_BODY', { status: 502 })))
   await expect(path === '/api/speech' ? createSpeech('Hello.') : translateSentence('Hello.', 'ta')).rejects.toThrow('unavailable')
+})
+
+describe('parseDocument', () => {
+  it('validates file extension, empty files, and 10 MB limit locally before fetching', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(parseDocument(new File(['hi'], 'notes.txt', { type: 'text/plain' }))).rejects.toThrow('Unsupported file type')
+    await expect(parseDocument(new File([], 'empty.pdf', { type: 'application/pdf' }))).rejects.toThrow('empty')
+    const big = new File(['x'], 'big.pdf', { type: 'application/pdf' })
+    Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 })
+    await expect(parseDocument(big)).rejects.toThrow('10 MB')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('returns completed Document AI extraction without exposing raw job_id', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      job_id: 'opaque_handle_123',
+      status: 'completed',
+      page_count: 2,
+      extracted_text: 'First passage.\n\nSecond passage.',
+      segments: ['First passage.', 'Second passage.'],
+    }))))
+    const result = await parseDocument(new File(['%PDF-1.4'], 'lesson.pdf', { type: 'application/pdf' }))
+    expect(result).toEqual({
+      status: 'completed',
+      page_count: 2,
+      extracted_text: 'First passage.\n\nSecond passage.',
+      segments: ['First passage.', 'Second passage.'],
+    })
+    expect('job_id' in result).toBe(false)
+  })
+
+  it('polls async pending/running jobs until completed and handles failed jobs', async () => {
+    const stages: string[] = []
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ job_id: 'handle_abc', status: 'pending' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ job_id: 'handle_abc', status: 'running', segments: [] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        job_id: 'handle_abc',
+        status: 'completed',
+        page_count: 1,
+        extracted_text: 'Polled English text.',
+        segments: ['Polled English text.'],
+      })))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await parseDocument(
+      new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' }),
+      undefined,
+      stage => stages.push(stage),
+      1,
+    )
+    expect(stages).toEqual(['uploading', 'polling'])
+    expect(result.extracted_text).toBe('Polled English text.')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock.mock.calls[1]![0]).toMatch(/\/api\/documents\/handle_abc$/)
+
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ job_id: 'handle_fail', status: 'pending' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ job_id: 'handle_fail', status: 'failed', segments: [] }))))
+    await expect(parseDocument(new File(['%PDF-1.4'], 'bad.pdf', { type: 'application/pdf' }), undefined, undefined, 1)).rejects.toThrow('could not process')
+  })
+
+  it.each([403, 413, 415, 422, 429, 502, 503, 504])('maps %s Document AI errors safely', async status => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('SECRET_PROVIDER_DETAIL', { status })))
+    try {
+      await parseDocument(new File(['%PDF-1.4'], 'doc.pdf', { type: 'application/pdf' }))
+      throw Error('Expected error')
+    } catch (error) {
+      expect(String(error)).not.toContain('SECRET_PROVIDER_DETAIL')
+    }
+  })
 })

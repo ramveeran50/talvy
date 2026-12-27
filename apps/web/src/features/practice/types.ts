@@ -32,3 +32,17 @@ export interface Translation {
 export interface Transcription {
   transcript: string
 }
+
+export interface DocumentParseResult {
+  status: 'completed' | 'partially_completed'
+  page_count: number
+  extracted_text: string
+  segments: string[]
+}
+
+export interface DocumentJobStatus {
+  status: 'pending' | 'running' | 'completed' | 'partially_completed' | 'failed' | 'rejected'
+  page_count: number | null
+  extracted_text: string | null
+  segments: string[]
+}
