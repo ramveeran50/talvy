@@ -10,9 +10,13 @@ audio playback with Bulbul, sentence meanings with Mayura, and a backend Saaras
 speech-to-text upload endpoint. Browser voice recording, authentication, and
 saved history are not implemented.
 
-- **Public application URL:** Not yet published.
+- **Public application URL:** <https://talvy-mocha.vercel.app>
 - **Demo video URL:** Not yet published.
 - **Local development only:** <http://127.0.0.1:5173/> (not a public application).
+
+## Live Demo
+
+- [Try TALVY Live](https://talvy-mocha.vercel.app)
 
 ## Ten explanation languages
 
