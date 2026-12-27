@@ -1,7 +1,9 @@
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
+import { preloadPracticePage } from '../features/practice/preload'
 
 const links = [
   { label: 'The experience', href: '#experience' },
@@ -30,7 +32,7 @@ export function Navigation() {
         <div className="desktop-links">
           {links.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
         </div>
-        <div className="navigation-actions"><ThemeToggle /><a className="button button-primary nav-cta" href="/practice">Practise English <ArrowUpRight size={16} /></a></div>
+        <div className="navigation-actions"><ThemeToggle /><Link className="button button-primary nav-cta" to="/practice" onMouseEnter={preloadPracticePage} onFocus={preloadPracticePage}>Practise English <ArrowUpRight size={16} /></Link></div>
         <button
           id="menu-toggle"
           className="menu-toggle"
@@ -47,7 +49,7 @@ export function Navigation() {
             {links.map((link) => (
               <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>{link.label}<ArrowUpRight size={17} /></a>
             ))}
-            <a href="/practice" onClick={() => setMenuOpen(false)}>Practise English <ArrowUpRight size={17} /></a>
+            <Link to="/practice" onMouseEnter={preloadPracticePage} onFocus={preloadPracticePage} onClick={() => setMenuOpen(false)}>Practise English <ArrowUpRight size={17} /></Link>
           </div>
         )}
       </nav>

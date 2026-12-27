@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it } from 'vitest'
 import { Navigation } from './Navigation'
 
 afterEach(cleanup)
 
 it('preserves real home/practice destinations without inventing authenticated pages', () => {
-  render(<Navigation />)
+  render(<MemoryRouter><Navigation /></MemoryRouter>)
   expect(screen.getByRole('link', { name: 'TALVY home' }).getAttribute('href')).toBe('/')
   expect(screen.getByRole('link', { name: /Practise English/ }).getAttribute('href')).toBe('/practice')
   const destinations = screen.getAllByRole('link').map(link => link.getAttribute('href'))
@@ -13,7 +14,7 @@ it('preserves real home/practice destinations without inventing authenticated pa
 })
 
 it('opens the existing mobile menu and closes it after selecting a section', () => {
-  render(<Navigation />)
+  render(<MemoryRouter><Navigation /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
   const menu = document.getElementById('mobile-navigation')!
   expect(screen.getByRole('button', { name: 'Close navigation' }).getAttribute('aria-expanded')).toBe('true')
@@ -23,7 +24,7 @@ it('opens the existing mobile menu and closes it after selecting a section', () 
 })
 
 it('closes the menu with Escape and returns focus to its trigger', () => {
-  render(<Navigation />)
+  render(<MemoryRouter><Navigation /></MemoryRouter>)
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(document.getElementById('mobile-navigation')).toBeNull()
