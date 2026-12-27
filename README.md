@@ -12,7 +12,6 @@ saved history are not implemented.
 
 - **Public application URL:** <https://talvy-mocha.vercel.app>
 - **Demo video URL:** Not yet published.
-- **Local development only:** <http://127.0.0.1:5173/> (not a public application).
 
 ## Live Demo
 
