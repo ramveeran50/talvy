@@ -10,7 +10,7 @@ from pydantic import SecretStr
 from app.core.config import settings
 from app.core.practice_input import INSTRUCTIONS, UNCLEAR
 from app.main import app
-from test_tutor import completion, feedback
+from test_tutor import completion, feedback, provider_feedback
 
 
 class PracticeInputTests(unittest.IsolatedAsyncioTestCase):
@@ -116,7 +116,7 @@ class PracticeInputTests(unittest.IsolatedAsyncioTestCase):
 
         def handler(request):
             calls.append(json.loads(request.content))
-            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": repaired}
+            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": provider_feedback(repaired)}
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]})
 
         with patch("app.services.tutor.httpx.AsyncClient", return_value=httpx.AsyncClient(transport=httpx.MockTransport(handler))):
@@ -159,7 +159,7 @@ class PracticeInputTests(unittest.IsolatedAsyncioTestCase):
 
         def handler(request):
             calls.append(json.loads(request.content))
-            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": repaired}
+            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": provider_feedback(repaired)}
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]})
 
         with self.assertLogs("talvy.tutor", level="WARNING") as logs, patch("app.services.tutor.httpx.AsyncClient", return_value=httpx.AsyncClient(transport=httpx.MockTransport(handler))):
@@ -224,7 +224,7 @@ class PracticeInputTests(unittest.IsolatedAsyncioTestCase):
 
         def handler(request):
             calls.append(json.loads(request.content))
-            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": repaired}
+            payload = rejected if len(calls) == 1 else {"input_status": "english", "feedback": provider_feedback(repaired)}
             return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]})
 
         with self.assertLogs("talvy.tutor", level="WARNING") as logs, patch("app.services.tutor.httpx.AsyncClient", return_value=httpx.AsyncClient(transport=httpx.MockTransport(handler))):

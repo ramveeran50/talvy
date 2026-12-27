@@ -142,8 +142,8 @@ class LanguageEndpointTests(unittest.IsolatedAsyncioTestCase):
             {row[0] for row in EXPECTED},
         )
         self.assertEqual(set(document["paths"]), {
-            "/health", "/api/transcriptions", "/api/languages", "/api/tutor",
-            "/api/speech", "/api/translations",
+            "/health", "/api/transcriptions", "/api/documents", "/api/documents/{job_id}",
+            "/api/languages", "/api/tutor", "/api/speech", "/api/translations",
         })
 
 

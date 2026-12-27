@@ -311,9 +311,8 @@ def _provider_schema(request: TutorRequest) -> dict:
     schema = TutorProviderResponse.model_json_schema()
     schema["properties"]["input_status"]["description"] = "Assess meaning before teaching: english includes names, abbreviations, short words, and incorrect beginner English sentences (e.g. 'I am study English since 2023.'). Use needs_context ONLY for a single isolated unfamiliar token. Otherwise use unintelligible or non_english."
     schema["properties"]["feedback"]["description"] = "Full tutor feedback only for english. For every other input_status return null; never invent corrections for unclear input."
-    properties = schema["$defs"]["TutorResponse"]["properties"]
-    properties["original_text"]["description"] = "Copy learner_text exactly, without translation or correction."
-    properties["corrected_english"]["description"] = "Minimal English grammar/spelling correction only. Preserve all years, dates, numbers, person names, organisation names, places, and factual claims from learner_text verbatim."
+    properties = schema["$defs"]["TutorProviderFeedback"]["properties"]
+    properties["corrected_english"]["description"] = "Minimal English grammar/spelling correction only when is_correct=false. Preserve all years, dates, numbers, person names, organisation names, places, and factual claims from learner_text verbatim. When is_correct=true and mistakes=[], return null (the server copies learner_text verbatim)."
     properties["natural_english"]["description"] = "Optional more idiomatic English phrasing preserving the exact meaning, years, dates, numbers, names, organisations, places, and factual claims from learner_text."
     properties["explanation_language"]["description"] = f"Return the selected registry ID exactly: {language.id.value}."
     for field in (
@@ -330,11 +329,42 @@ def _provider_schema(request: TutorRequest) -> dict:
 
 
 class _FeedbackValidationError(ValueError):
-    def __init__(self, code: str, path: str, stage: str = "validation"):
+    def __init__(
+        self,
+        code: str,
+        path: str,
+        stage: str = "validation",
+        meta: dict[str, str | int | bool] | None = None,
+    ):
         super().__init__(code)
         self.code = code
         self.path = path
         self.stage = stage
+        self.meta = meta or {}
+
+
+def _classify_diff_kind(original: str, corrected: str) -> str:
+    """Classify a mismatch without logging text: formatting/punctuation vs word changes."""
+    orig_tokens = re.findall(r"[A-Za-z0-9]+", original.casefold())
+    corr_tokens = re.findall(r"[A-Za-z0-9]+", corrected.casefold())
+    return "formatting_only" if orig_tokens == corr_tokens else "content_changed"
+
+
+def _correct_text_diff_meta(original: str, corrected: str) -> dict[str, str | int | bool]:
+    """Compute privacy-safe diff metadata without logging learner or provider text."""
+    orig_tokens = re.findall(r"[A-Za-z0-9]+", original.casefold())
+    corr_tokens = re.findall(r"[A-Za-z0-9]+", corrected.casefold())
+    orig_counts = Counter(orig_tokens)
+    corr_counts = Counter(corr_tokens)
+    return {
+        "diff_kind": "formatting_only" if orig_tokens == corr_tokens else "content_changed",
+        "orig_token_count": len(orig_tokens),
+        "corr_token_count": len(corr_tokens),
+        "added_count": sum((corr_counts - orig_counts).values()),
+        "removed_count": sum((orig_counts - corr_counts).values()),
+        "number_changed": _extract_numbers(original) != _extract_numbers(corrected),
+        "entity_changed": _extract_entity_tokens(original) != _extract_entity_tokens(corrected),
+    }
 
 
 def _validation_stage(error: Exception) -> str:
@@ -387,6 +417,17 @@ Do not turn random characters into an imagined name, story, sentence or lesson.
 For english, return the complete feedback object. No feedback fields for rejected
 input, no claim that an unknown token is a real English word.
 Preserve the learner's meaning, facts, names, tense intent, and point of view.
+learner_text may contain structured content such as headings, bullet points,
+technology stacks, team roles, and short fragments extracted from a PDF.
+Do NOT include original_text in your JSON response (the server populates it).
+Review the content for genuine English grammar/spelling errors, and do not
+treat intentional headings or bullet fragments as incomplete sentences.
+When is_correct=true and mistakes=[], return null (or empty string) for
+corrected_english—the server sets corrected_english to learner_text verbatim.
+Do NOT silently rewrite, rephrase, summarize, add, or drop words, headings,
+bullets, technical terms, numbers, or proper nouns. If any actual correction is
+necessary, set is_correct=false, provide the full corrected_english, and report
+every correction in mistakes[].
 Never change years, dates, numbers, quantities, times, currencies, percentages,
 person names, organisation names, brand names, or places unless the learner
 explicitly asks for fact-checking or a change is strictly linguistically necessary
@@ -429,11 +470,11 @@ The English tutor reply should encourage the learner and agree with the feedback
 never repeat the learner's error as if correct or invent a personal experience.
 Correct genuine English grammar, spelling, and sentence errors only. Do not invent
 errors or treat an optional stylistic preference as a grammar mistake. If the text
-is grammatically correct, set is_correct=true, mistakes=[], and copy original_text
+is grammatically correct, set is_correct=true, mistakes=[], and copy learner_text
 to corrected_english exactly. natural_english may offer an OPTIONAL more idiomatic
 alternative; keep it separate from correction and preserve meaning.
-original_text must exactly copy learner_text, including whitespace. Each mistake
-has original (an exact excerpt, or empty for a missing word), corrected, and a
+Do not return original_text in the JSON response; the server adds it. Each mistake
+has original (an exact excerpt from learner_text, or empty for a missing word), corrected, and a
 simple explanation in the selected native language. No unchanged mistakes.
 Do not list optional punctuation or style as an error. In particular, inserting
 or removing an optional comma before 'and', 'but', or 'or' is NOT a grammar
@@ -516,7 +557,7 @@ class TutorService:
                 {"role": "user", "content": json.dumps({"learner_text": request.text}, ensure_ascii=False)},
             ],
             "temperature": 0.2,
-            "max_tokens": 2048,
+            "max_tokens": 3072,
             "reasoning_effort": None,
             "response_format": {
                 "type": "json_schema",
@@ -577,15 +618,17 @@ class TutorService:
                         except (ValueError, TypeError, KeyError, IndexError) as error:
                             issues = _validation_issues(error)
                             stage = _validation_stage(error)
+                            meta = error.meta if isinstance(error, _FeedbackValidationError) else {}
+                            meta_suffix = "".join(f" {key}={value}" for key, value in meta.items())
                             logger.warning(
-                                "event=tutor_validation_failed operation=%s provider=sarvam_105b attempt=%d provider_status=%d status=%d finish_reason=%s stage=%s issues=%s provider_ms=%d total_ms=%d retry_count=%d failure_category=validation_failed repair_remaining=%s",
+                                "event=tutor_validation_failed operation=%s provider=sarvam_105b attempt=%d provider_status=%d status=%d finish_reason=%s stage=%s issues=%s provider_ms=%d total_ms=%d retry_count=%d failure_category=validation_failed repair_remaining=%s%s",
                                 operation_id, attempt + 1, response.status_code, response.status_code, _finish_reason(response),
-                                stage, json.dumps(issues), provider_ms, int((monotonic() - started) * 1000), transient_retries, not bool(attempt),
+                                stage, json.dumps(issues), provider_ms, int((monotonic() - started) * 1000), transient_retries, not bool(attempt), meta_suffix,
                             )
                             if attempt:
                                 logger.error(
-                                    "event=tutor_repair_exhausted operation=%s attempts=2 final_stage=%s final_issues=%s",
-                                    operation_id, stage, json.dumps(issues),
+                                    "event=tutor_repair_exhausted operation=%s attempts=2 final_stage=%s final_issues=%s%s",
+                                    operation_id, stage, json.dumps(issues), meta_suffix,
                                 )
                                 raise TutorError(502, "The tutor returned invalid or incomplete feedback. Please try again.") from None
                             # One bounded repair for malformed/inconsistent output only.
@@ -600,6 +643,41 @@ class TutorService:
                                         payload["messages"].append({"role": "assistant", "content": previous[:20000]})
                                 except (ValueError, TypeError, KeyError, IndexError):
                                     pass
+                            repair_instructions = (
+                                "Keep the original meaning and do not include original_text in the JSON output. "
+                                "Every explanation, including each mistakes[].explanation, must use "
+                                "the selected native language/script. Do not use English-only or romanized reasons. "
+                                "Every mistake must change its excerpt; omit unchanged, optional-comma, or optional-style entries. "
+                                "Include a mistake entry in mistakes[] for every genuine change in corrected_english; do not omit changed verbs or words. "
+                                "If the only difference is an optional comma (for example, 'one' -> 'one,'), return is_correct=true, mistakes=[], and corrected_english equal to original_text. "
+                                "Explain only a rule that applies to that exact edit. For spelling simply name the correct spelling. "
+                                "Quote only actual original/corrected English excerpts or letter fragments from their spelling; do not invent another quoted replacement. "
+                                "An incorrect sentence's summary must quote an actually changed English word and explain it in the selected language. "
+                                "Keep input_status=english and feedback populated whenever the input contains understandable English words, even with grammar errors (e.g. 'I am study English since 2023.') or multi-sentence paragraphs up to 2,000 characters. Use needs_context ONLY for a single isolated unfamiliar token. Use unintelligible ONLY for genuinely meaningless or random text. "
+                                "A correct sentence must have no mistakes and an identical corrected_english. "
+                                "Preserve all years, dates, numbers, person names, organisation names, and places "
+                                "verbatim from learner_text unless the learner explicitly asks for fact-checking "
+                                "(for example, never replace '2020' with '2000' or rename an entity). "
+                                "Do not invent explanations for factual changes; separate English grammar feedback "
+                                "from factual verification. "
+                                "If learner_text is clearly incomplete, preserve it verbatim in corrected_english and "
+                                "natural_english without inventing missing words or an optional rewrite; set "
+                                "is_correct=true, mistakes=[], explain in the selected native language that the "
+                                "sentence appears incomplete, and ask the learner to finish their thought. "
+                                "Do not introduce 'already' or an unstated time fact in natural_english; repeat corrected_english if unsure. "
+                                "Return all required fields, not a partial patch."
+                            )
+                            if any(item["code"] == "correct_text_modified" for item in issues):
+                                repair_instructions = (
+                                    "REPAIR FOR correct_text_modified: Your previous response returned is_correct=true "
+                                    "and mistakes=[], but corrected_english changed actual alphanumeric tokens "
+                                    "(words, numbers, headings, bullets, technical terms, or proper nouns) relative to learner_text. "
+                                    "This applies to multi-line structured passages as well as single sentences. "
+                                    "You MUST choose exactly one valid resolution: "
+                                    "(1) copy learner_text verbatim into corrected_english with is_correct=true and mistakes=[], "
+                                    "OR (2) set is_correct=false and list every genuine correction in mistakes[]. "
+                                    "Do not silently rewrite, add, or drop content. "
+                                ) + repair_instructions
                             payload["messages"].append({"role": "user", "content": json.dumps({
                                 "task": "Your previous output failed contract validation. Repair the reported fields and return the full valid JSON response.",
                                 "validation_issues": issues,
@@ -607,30 +685,7 @@ class TutorService:
                                 "explanation_language": language.id.value,
                                 "explanation_language_name": language.english_name,
                                 "required_script": language.script,
-                                "instructions": (
-                                    "Keep the original meaning and copy original_text exactly. "
-                                    "Every explanation, including each mistakes[].explanation, must use "
-                                    "the selected native language/script. Do not use English-only or romanized reasons. "
-                                    "Every mistake must change its excerpt; omit unchanged, optional-comma, or optional-style entries. "
-                                    "Include a mistake entry in mistakes[] for every genuine change in corrected_english; do not omit changed verbs or words. "
-                                    "If the only difference is an optional comma (for example, 'one' -> 'one,'), return is_correct=true, mistakes=[], and corrected_english equal to original_text. "
-                                    "Explain only a rule that applies to that exact edit. For spelling simply name the correct spelling. "
-                                    "Quote only actual original/corrected English excerpts or letter fragments from their spelling; do not invent another quoted replacement. "
-                                    "An incorrect sentence's summary must quote an actually changed English word and explain it in the selected language. "
-                                    "Keep input_status=english and feedback populated whenever the input contains understandable English words, even with grammar errors (e.g. 'I am study English since 2023.') or multi-sentence paragraphs up to 2,000 characters. Use needs_context ONLY for a single isolated unfamiliar token. Use unintelligible ONLY for genuinely meaningless or random text. "
-                                    "A correct sentence must have no mistakes and an identical corrected_english. "
-                                    "Preserve all years, dates, numbers, person names, organisation names, and places "
-                                    "verbatim from learner_text unless the learner explicitly asks for fact-checking "
-                                    "(for example, never replace '2020' with '2000' or rename an entity). "
-                                    "Do not invent explanations for factual changes; separate English grammar feedback "
-                                    "from factual verification. "
-                                    "If learner_text is clearly incomplete, preserve it verbatim in corrected_english and "
-                                    "natural_english without inventing missing words or an optional rewrite; set "
-                                    "is_correct=true, mistakes=[], explain in the selected native language that the "
-                                    "sentence appears incomplete, and ask the learner to finish their thought. "
-                                    "Do not introduce 'already' or an unstated time fact in natural_english; repeat corrected_english if unsure. "
-                                    "Return all required fields, not a partial patch."
-                                ),
+                                "instructions": repair_instructions,
                             }, ensure_ascii=False)})
         except (httpx.TimeoutException, TimeoutError) as error:
             kind = next((label for cls, label in ((httpx.ConnectTimeout, "connect"), (httpx.ReadTimeout, "read"), (httpx.WriteTimeout, "write"), (httpx.PoolTimeout, "pool")) if isinstance(error, cls)), "total")
@@ -683,12 +738,36 @@ class TutorService:
                 raise _FeedbackValidationError("unexpected_unintelligible", "input_status", stage="input_status")
             code = {"unintelligible": InputCode.UNINTELLIGIBLE, "non_english": InputCode.ENGLISH_REQUIRED, "needs_context": InputCode.CONTEXT}[assessment.input_status]
             raise PracticeInputError(code, request.explanation_language)
-        feedback = assessment.feedback
-        assert feedback is not None  # Enforced by the internal assessment model.
-        if feedback.original_text != request.text:
-            raise _FeedbackValidationError("request_mismatch", "original_text", stage="request_match")
-        if feedback.explanation_language != request.explanation_language:
+        provider_feedback = assessment.feedback
+        assert provider_feedback is not None  # Enforced by the internal assessment model.
+        if provider_feedback.explanation_language != request.explanation_language:
             raise _FeedbackValidationError("request_mismatch", "explanation_language", stage="request_match")
+        feedback_data = provider_feedback.model_dump()
+        if feedback_data["is_correct"]:
+            if feedback_data["mistakes"]:
+                corrected_value = feedback_data["corrected_english"] or ""
+                raise _FeedbackValidationError(
+                    "correct_with_mistakes",
+                    "mistakes",
+                    stage="schema",
+                    meta={
+                        "mistakes_count": len(feedback_data["mistakes"]),
+                        "diff_kind": _classify_diff_kind(request.text, corrected_value),
+                    },
+                )
+            # When the sentence is correct with no mistakes, treat provider
+            # corrected_english as unused and always populate request.text server-side.
+            feedback_data["corrected_english"] = request.text
+            if " ".join(feedback_data["natural_english"].split()) == " ".join(request.text.split()):
+                feedback_data["natural_english"] = request.text
+        elif feedback_data["corrected_english"] is None or not feedback_data["corrected_english"].strip():
+            raise _FeedbackValidationError("blank_feedback", "corrected_english", stage="schema")
+        elif not any("LATIN" in unicodedata.name(char, "") for char in feedback_data["corrected_english"]):
+            raise _FeedbackValidationError("english_feedback_missing", "corrected_english", stage="schema")
+        try:
+            feedback = TutorResponse(original_text=request.text, **feedback_data)
+        except ValidationError:
+            raise
         prefix = SCRIPT_UNICODE_NAMES[LANGUAGES[request.explanation_language].script] + " "
         explanations = [("explanation", feedback.explanation)] + [
             (f"mistakes.{index}.explanation", mistake.explanation)

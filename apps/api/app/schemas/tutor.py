@@ -44,6 +44,34 @@ class TutorMistake(BaseModel):
         return value
 
 
+class TutorProviderFeedback(BaseModel):
+    """Internal Sarvam output contract without original_text; populated server-side."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    corrected_english: Annotated[str, StringConstraints(strict=True, max_length=6000)] | None
+    is_correct: StrictBool
+    mistakes: list[TutorMistake] = Field(max_length=20)
+    explanation: FeedbackText
+    explanation_language: LanguageId
+    natural_english: FeedbackText
+    tutor_reply_english: FeedbackText
+
+    @field_validator("explanation", "natural_english", "tutor_reply_english")
+    @classmethod
+    def require_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Feedback cannot be blank.")
+        return value
+
+    @field_validator("natural_english", "tutor_reply_english")
+    @classmethod
+    def require_english_text(cls, value: str) -> str:
+        if not any("LATIN" in unicodedata.name(char, "") for char in value):
+            raise ValueError("English feedback must include English text.")
+        return value
+
+
 class TutorResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -63,11 +91,15 @@ class TutorResponse(BaseModel):
             raise ValueError("Feedback cannot be blank.")
         return value
 
+    @field_validator("corrected_english", "natural_english", "tutor_reply_english")
+    @classmethod
+    def require_english_text(cls, value: str) -> str:
+        if not any("LATIN" in unicodedata.name(char, "") for char in value):
+            raise ValueError("English feedback must include English text.")
+        return value
+
     @model_validator(mode="after")
     def require_consistent_feedback(self) -> Self:
-        for value in (self.corrected_english, self.natural_english, self.tutor_reply_english):
-            if not any("LATIN" in unicodedata.name(char, "") for char in value):
-                raise ValueError("English feedback must include English text.")
         if self.is_correct:
             if self.mistakes or self.corrected_english != self.original_text:
                 raise ValueError("Correct sentences must stay unchanged and have no mistakes.")
@@ -88,7 +120,7 @@ class TutorProviderResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     input_status: Literal["english", "unintelligible", "non_english", "needs_context"]
-    feedback: TutorResponse | None
+    feedback: TutorProviderFeedback | None
 
     @model_validator(mode="after")
     def require_consistent_assessment(self) -> Self:
